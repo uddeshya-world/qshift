@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>March 2027 PQC readiness · qshift</title>
+<style>
+:root{
+  --bg:#f7f7f5;--panel:#fff;--ink:#17181a;--muted:#5d6168;--line:#e3e3df;
+  --fail:#b42318;--fail-bg:#fdecea;--warn:#8a5a00;--warn-bg:#fdf3dc;
+  --pass:#1d6b3a;--pass-bg:#e5f4ea;--unk:#4b5563;--unk-bg:#eef0f2;--accent:#2f4fd8;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121315;--panel:#1b1c1f;--ink:#ececec;--muted:#a1a5ad;--line:#2c2e33;
+  --fail:#ff8a80;--fail-bg:#3a1d1b;--warn:#f5c26b;--warn-bg:#352a14;
+  --pass:#7fd49b;--pass-bg:#16301f;--unk:#c3c7cf;--unk-bg:#26282d;--accent:#8ea2ff;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:40px 24px 64px}
+header .eyebrow{font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:30px;line-height:1.2;margin:10px 0 6px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:28px 0}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.tile .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.tile .v{font-size:28px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .n{font-size:13px;color:var(--muted)}
+.tile.fail .v{color:var(--fail)} .tile.warn .v{color:var(--warn)} .tile.pass .v{color:var(--pass)}
+h2{font-size:17px;margin:36px 0 12px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+tr:last-child td{border-bottom:0}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.host{font:600 14px var(--mono);word-break:break-all}
+.badge{display:inline-block;font:600 12px/1 var(--mono);padding:5px 8px;border-radius:6px;white-space:nowrap}
+.b-fail{color:var(--fail);background:var(--fail-bg)} .b-warn{color:var(--warn);background:var(--warn-bg)}
+.b-pass{color:var(--pass);background:var(--pass-bg)} .b-unknown,.b-error{color:var(--unk);background:var(--unk-bg)}
+.mono{font-family:var(--mono);font-size:13px}
+.muted{color:var(--muted)}
+details{margin-top:6px} summary{cursor:pointer;color:var(--accent);font-size:13px}
+.why{margin:6px 0 0;padding-left:18px;font-size:13.5px}
+.chain{margin-top:8px;font-size:13px}
+.chain div{padding:3px 0;border-top:1px dashed var(--line)}
+.p256{color:var(--fail);font-weight:600}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+footer li{margin:4px 0}
+a{color:var(--accent)}
+@media print{body{background:#fff} details{display:block} summary{display:none}}
+</style>
+</head>
+<body>
+<main>
+{{- $r := .Report}}{{$s := $r.Summary}}
+<header>
+  <div class="eyebrow">qshift · March 2027 PQC readiness</div>
+  <h1>{{.Headline}}</h1>
+  <p class="sub">{{if ge .DaysToDeadline 0}}{{.DaysToDeadline}} days until Chrome stops trusting ECDSA P-256 CA keys ({{date $r.Deadline.At}}).{{else}}Chrome has rejected P-256 CA chains since {{date $r.Deadline.At}}.{{end}} Generated {{date $r.GeneratedAt}} · {{$s.Total}} {{plural $s.Total "target" "targets"}}.</p>
+</header>
+
+<section class="tiles" aria-label="Summary">
+  <div class="tile fail"><div class="k">Will break in Chrome</div><div class="v">{{$s.Mar2027Fail}}</div><div class="n">P-256 CA, cert valid past cutoff</div></div>
+  <div class="tile warn"><div class="k">Renewal at risk</div><div class="v">{{$s.Mar2027Warn}}</div><div class="n">P-256 CA in chain</div></div>
+  <div class="tile pass"><div class="k">Clear of cutoff</div><div class="v">{{$s.Mar2027Pass}}</div><div class="n">{{$s.Mar2027Unknown}} unverified · {{$s.Errors}} unreachable</div></div>
+  <div class="tile"><div class="k">Hybrid PQ key exchange</div><div class="v">{{pct $s.HybridSupported (len $r.Results)}}</div><div class="n">{{$s.HybridSupported}} of {{$s.Total}} accept ML-KEM hybrids</div></div>
+  <div class="tile{{if gt $s.PQHelloBreaks 0}} fail{{end}}"><div class="k">PQ ClientHello breaks</div><div class="v">{{$s.PQHelloBreaks}}</div><div class="n">classical works, PQ fails</div></div>
+</section>
+
+<h2>Endpoints</h2>
+<table>
+  <thead><tr>
+    <th>Endpoint</th><th>Chrome {{isoDate $r.Deadline.At}}</th><th>Hybrid PQ groups</th><th>Negotiated</th><th>ClientHello</th><th>Cert expires</th>
+  </tr></thead>
+  <tbody>
+  {{- range .Sorted}}
+  <tr>
+    <td><span class="host">{{.Target}}</span>
+      {{- if .Error}}<div class="muted mono">{{.Error}}</div>{{end}}
+      {{- if .Mar2027}}
+      <details><summary>Why · chain</summary>
+        <ul class="why">{{range .Mar2027.Reasons}}<li>{{.}}</li>{{end}}
+        {{- with .Mar2027.Recommendation}}<li><strong>Fix:</strong> {{.}}.</li>{{end}}
+        {{- if and .PQC .PQC.PQHelloBreaks}}<li>A classical ClientHello succeeds but the larger post-quantum one fails ({{.PQC.PQHelloError}}). Chrome sends the larger one by default. Check for middleboxes or servers that mishandle a ClientHello split across TCP segments.</li>{{end}}
+        </ul>
+        {{- if .Chain}}
+        <div class="chain">
+          {{- range $i, $c := .Chain.Served}}
+          <div class="mono"><span class="muted">{{if eq $i 0}}leaf{{else}}ca{{$i}}{{end}}</span> {{$c.Subject}} · <span class="{{if and (gt $i 0) (eq $c.KeyAlgorithm "ECDSA-P256")}}p256{{end}}">{{$c.KeyAlgorithm}}</span> · until {{isoDate $c.NotAfter}} · <span class="muted">{{shortHash $c.SHA256}}</span></div>
+          {{- end}}
+          {{- range .Chain.Roots}}
+          <div class="mono"><span class="muted">root</span> {{.Subject}} · <span class="{{if eq .KeyAlgorithm "ECDSA-P256"}}p256{{end}}">{{.KeyAlgorithm}}</span> <span class="muted">(trust store)</span></div>
+          {{- end}}
+          {{- if .Chain.VerifyError}}<div class="mono muted">verify: {{.Chain.VerifyError}}</div>{{end}}
+        </div>
+        {{- end}}
+      </details>
+      {{- end}}
+    </td>
+    <td>{{if .Error}}<span class="badge b-error">ERROR</span>{{else if .Mar2027}}<span class="badge b-{{lower (print .Mar2027.Status)}}">{{.Mar2027.Status}}</span>{{end}}</td>
+    <td class="mono">{{if .PQC}}{{with groupsOK .PQC}}{{range $i, $g := .}}{{if $i}}<br>{{end}}{{$g}}{{end}}{{else}}<span class="muted">none</span>{{end}}{{if .PQC.PQHelloBreaks}}<br><span class="badge b-fail">PQ HELLO FAILS</span>{{end}}{{end}}</td>
+    <td class="mono">{{if .TLS}}{{.TLS.Version}}{{with .TLS.NegotiatedGroup}}<br>{{.}}{{end}}{{end}}</td>
+    <td class="num mono">{{if .TLS}}{{.TLS.ClientHelloBytes}} B{{if .TLS.ClassicalClientHelloBytes}}<br><span class="muted">{{.TLS.ClassicalClientHelloBytes}} B classical</span>{{end}}{{end}}</td>
+    <td class="num">{{if .Mar2027}}{{isoDate .Mar2027.LeafNotAfter}}{{with .Mar2027.RenewalCutoff}}<br><span class="muted">same-CA renewals<br>after {{isoDate .}} fail</span>{{end}}{{end}}</td>
+  </tr>
+  {{- end}}
+  </tbody>
+</table>
+
+<footer>
+  <strong>Method.</strong>
+  <ul>
+    <li>Each endpoint gets standard TLS handshakes: one with a classical ClientHello, one with Go's default post-quantum ClientHello, and one per hybrid group (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024). No application data is sent.</li>
+    <li><strong>FAIL</strong>: every trusted path contains a CA certificate with an ECDSA P-256 key, and the current certificate is still valid on {{date $r.Deadline.At}}. <strong>WARN</strong>: a P-256 CA is involved but the current certificate expires first, or a clean alternative path exists. <strong>UNKNOWN</strong>: the chain did not verify against the trust store used.</li>
+    <li>Trust store: {{$r.TrustStore}}. It can differ from the Chrome Root Store; the rule applies only to chains ending in a Chrome Root Store root, so private PKI is not affected.</li>
+    <li>Source: <a href="{{$r.Deadline.Source}}">Chrome Root Program announcement</a> (checked {{$r.Deadline.Checked}}).</li>
+  </ul>
+  <p>qshift {{$r.Version}}</p>
+</footer>
+</main>
+</body>
+</html>

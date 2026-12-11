@@ -1,0 +1,2 @@
+CycloneDX JSON schemas, tag 1.7.2 of https://github.com/CycloneDX/specification (schema/ directory).
+Fetched 2026-12-10. Used only by tests (schema validation); not embedded in the binary.

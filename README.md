@@ -1,0 +1,66 @@
+# qshift
+
+Post-quantum migration CLI. The current release covers live TLS endpoints:
+
+- **March 2027 check.** Chrome 164+ stops trusting chains with an ECDSA P-256 **CA** key on **2027-03-15** ([Chrome Root Program](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o)).
+- **Hybrid PQ key exchange.** Which of `X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` the endpoint accepts.
+- **PQ ClientHello breakage.** Flags endpoints where a classical ClientHello works but the ~1.5 KB post-quantum one fails (middleboxes that mishandle a ClientHello split across TCP segments).
+
+## Install
+```sh
+brew install uddeshya-world/tap/qshift          # after the first release
+docker run --rm ghcr.io/uddeshya-world/qshift audit-2027 -o - example.com > scorecard.html
+make build                                      # from source → bin/qshift (static, CGO-free; Go ≥ 1.26)
+```
+Release binaries for macOS, Linux and Windows (amd64/arm64) ship with cosign-signed checksums, SBOMs and build provenance.
+
+## Use
+```sh
+# HTML scorecard for a list of domains (self-contained, no JS, works offline)
+qshift audit-2027 --domains domains.txt --html scorecard.html --json probe.json --cbom cbom.json
+
+# Machine-readable probe for CI
+qshift probe api.example.com:443 --hosts-file targets.txt -o probe.json --cbom cbom.json
+```
+Target files take one `host`, `host:port` or `https://` URL per line. `#` starts a comment.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | compliant |
+| 1 | at least one target could not be probed |
+| 2 | non-compliant |
+
+`probe` gates on both checks by default. `--check-mar2027=false` and `--check-pqc-hybrid=false` turn a check off, and `--strict` makes WARN fail too. `audit-2027` gates only on the March 2027 check.
+
+### Outputs
+| Flag | Output |
+|---|---|
+| `-o` / `--html` | Self-contained HTML scorecard: worst endpoints first, with the fix and renewal cutoff for each |
+| `--json` (audit) / `-o` (probe) | `probe.json`: every handshake result, chain, verdict and reason |
+| `--cbom` | CycloneDX **1.7** CBOM: a TLS protocol asset per endpoint, with cipher suite, `tlsGroups`, TLS 1.3 signature scheme and `relatedCryptographicAssets`, plus certificates, public keys and algorithms with OIDs and NIST quantum security levels. Output is sorted for clean diffs and validated in CI against the official 1.7.2 schema. |
+
+### Verdicts (March 2027)
+| Verdict | Meaning |
+|---|---|
+| FAIL | Every trusted path contains a P-256 CA key, and the current certificate is still valid on the cutoff. Chrome will reject the site before the certificate expires. |
+| WARN | A P-256 CA is involved, but the current certificate expires first: its renewal must come from a P-384 or RSA-3072+ CA. Also used when a clean alternative path exists. |
+| PASS | No CA on any trusted path uses P-256. |
+| UNKNOWN | The chain does not verify against the trust store (private PKI, misconfiguration). |
+
+Leaf (subscriber) P-256 keys are **not** affected by Chrome's rule; the report says so explicitly.
+
+For affected chains the report gives a **renewal cutoff**: the cutoff minus the current certificate's lifetime. A same-CA renewal issued on or after that date is still valid on 2027-03-15, so Chrome will reject it. For a 90-day certificate the cutoff is 2026-12-15.
+
+## Limitations
+- Paths are verified against an embedded copy of the **Chrome Root Store** by default (`--trust-store chrome`; refresh with `make update-chrome-roots`). Use `--trust-store system` for the OS store, or `--roots bundle.pem` for private PKI. Chrome's per-anchor constraints (Chrome-version ranges and SCT-date distrusts, on 44 of the 95 anchors) are not evaluated yet.
+- The ClientHello is Go's, not Chrome's: Chrome's is somewhat larger (GREASE, extra extensions).
+- TCP only; QUIC/HTTP3 is not probed.
+
+## Development
+```sh
+make test lint    # race tests (incl. CycloneDX 1.7 schema validation) + gofmt/vet/staticcheck
+QSHIFT_CBOM=$PWD/cbom.json go test ./internal/cbom -run TestValidateFile   # validate any CBOM file
+make interop      # probe a real OpenSSL 3.5 s_server in a container (Docker/Podman)
+make smoke        # live run against testdata/smoke-domains.txt → dist/
+```
+Tests use a local PKI with P-256/P-384/RSA CAs, TLS servers with restricted groups, and a fake middlebox that drops large ClientHellos (`internal/testutil/tlstest`). They make no network calls outside 127.0.0.1.

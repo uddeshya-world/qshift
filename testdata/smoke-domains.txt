@@ -1,0 +1,9 @@
+# Public endpoints for `make smoke`. Standard TLS handshakes only.
+pq.cloudflareresearch.com
+www.cloudflare.com
+www.google.com
+github.com
+www.amazon.com
+example.com
+letsencrypt.org
+www.microsoft.com

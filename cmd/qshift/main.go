@@ -1,0 +1,304 @@
+// Command qshift is the Q-Shift post-quantum migration CLI.
+package main
+
+import (
+	"context"
+	"crypto/x509"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"runtime"
+	"time"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
+	"github.com/uddeshya-world/qshift/internal/cbom"
+	"github.com/uddeshya-world/qshift/internal/deadlines"
+	"github.com/uddeshya-world/qshift/internal/discovery/probe"
+	"github.com/uddeshya-world/qshift/internal/report"
+	"github.com/uddeshya-world/qshift/internal/truststore"
+)
+
+var version = "v0.0.0-dev"
+
+// exitError carries a process exit code out of a cobra command.
+type exitError struct{ code int }
+
+func (e exitError) Error() string { return fmt.Sprintf("exit %d", e.code) }
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	err := newRoot().ExecuteContext(ctx)
+	stop()
+	var ee exitError
+	switch {
+	case errors.As(err, &ee):
+		os.Exit(ee.code)
+	case err != nil:
+		fmt.Fprintln(os.Stderr, "qshift:", err)
+		os.Exit(probe.ExitError)
+	}
+}
+
+func newRoot() *cobra.Command {
+	root := &cobra.Command{
+		Use:           "qshift",
+		Short:         "Post-quantum cryptography migration CLI",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+	}
+	root.AddCommand(newProbeCmd(), newAudit2027Cmd(), newVersionCmd())
+	return root
+}
+
+// probeFlags are shared by probe and audit-2027.
+type probeFlags struct {
+	hostsFile   string
+	timeout     time.Duration
+	concurrency int
+	rootsFile   string
+	trustStore  string
+	quiet       bool
+}
+
+func (f *probeFlags) register(cmd *cobra.Command, hostsFlag, hostsHelp string) {
+	cmd.Flags().StringVar(&f.hostsFile, hostsFlag, "", hostsHelp)
+	cmd.Flags().DurationVar(&f.timeout, "timeout", 10*time.Second, "per-handshake timeout")
+	cmd.Flags().IntVar(&f.concurrency, "concurrency", 16, "endpoints probed in parallel")
+	cmd.Flags().StringVar(&f.trustStore, "trust-store", "chrome", "anchors for chain verification: chrome (embedded Chrome Root Store) or system (OS store)")
+	cmd.Flags().StringVar(&f.rootsFile, "roots", "", "PEM bundle to use instead of --trust-store (e.g. private PKI)")
+	cmd.Flags().BoolVarP(&f.quiet, "quiet", "q", false, "no progress logging on stderr")
+}
+
+func (f *probeFlags) run(cmd *cobra.Command, args []string) (probe.Report, error) {
+	log := slog.New(slog.NewJSONHandler(cmd.ErrOrStderr(), &slog.HandlerOptions{Level: slog.LevelInfo}))
+	if f.quiet {
+		log = slog.New(slog.NewJSONHandler(io.Discard, nil))
+	}
+
+	raw := append([]string(nil), args...)
+	targets, err := probe.NormalizeTargets(raw)
+	if err != nil {
+		return probe.Report{}, err
+	}
+	if f.hostsFile != "" {
+		fh, err := os.Open(f.hostsFile)
+		if err != nil {
+			return probe.Report{}, err
+		}
+		fromFile, err := probe.ReadTargets(fh)
+		_ = fh.Close()
+		if err != nil {
+			return probe.Report{}, fmt.Errorf("%s: %w", f.hostsFile, err)
+		}
+		var all []string
+		for _, t := range append(targets, fromFile...) {
+			all = append(all, t.String())
+		}
+		if targets, err = probe.NormalizeTargets(all); err != nil {
+			return probe.Report{}, err
+		}
+	}
+	if len(targets) == 0 {
+		return probe.Report{}, errors.New("no targets: pass host[:port] arguments or a targets file")
+	}
+
+	opts := probe.Options{Timeout: f.timeout}
+	var trust string
+	switch f.trustStore {
+	case "chrome":
+		pool, info, err := truststore.Chrome()
+		if err != nil {
+			return probe.Report{}, err
+		}
+		opts.Roots, trust = pool, info.String()
+	case "system":
+		trust = "system (" + runtime.GOOS + ")"
+	default:
+		return probe.Report{}, fmt.Errorf("--trust-store must be chrome or system, got %q", f.trustStore)
+	}
+	if f.rootsFile != "" {
+		pem, err := os.ReadFile(f.rootsFile)
+		if err != nil {
+			return probe.Report{}, err
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pem) {
+			return probe.Report{}, fmt.Errorf("%s: no PEM certificates found", f.rootsFile)
+		}
+		opts.Roots = pool
+		trust = "custom bundle " + f.rootsFile
+	}
+
+	log.Info("probing", "targets", len(targets), "concurrency", f.concurrency)
+	start := time.Now()
+	results := probe.ProbeAll(cmd.Context(), targets, opts, f.concurrency)
+	for _, r := range results {
+		if r.Error != "" {
+			log.Warn("probe failed", "target", r.Target, "error", r.Error)
+		}
+	}
+	rep := probe.NewReport(version, trust, start, deadlines.ChromeP256CADistrust, results)
+	log.Info("done", "elapsed", time.Since(start).Round(time.Millisecond).String(),
+		"fail", rep.Summary.Mar2027Fail, "warn", rep.Summary.Mar2027Warn, "hybrid", rep.Summary.HybridSupported)
+	return rep, nil
+}
+
+func newProbeCmd() *cobra.Command {
+	var (
+		pf         probeFlags
+		out        string
+		mar2027    bool
+		pqcHybrid  bool
+		strictWarn bool
+	)
+	var extra extraOutputs
+	cmd := &cobra.Command{
+		Use:   "probe [host[:port] ...]",
+		Short: "Probe TLS endpoints for hybrid PQC support and the March 2027 Chrome P-256 CA cutoff",
+		Long: `Completes standard TLS handshakes against each endpoint and reports:
+  - negotiated version, cipher suite and key-exchange group
+  - support for X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024
+  - whether a post-quantum ClientHello breaks a handshake that works classically
+  - ClientHello size on the wire
+  - whether the chain relies on an ECDSA P-256 CA key (Chrome distrust 2027-03-15)
+
+Exit codes: 0 compliant, 1 a target could not be probed, 2 non-compliant.`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			rep, err := pf.run(cmd, args)
+			if err != nil {
+				return err
+			}
+			if err := writeTo(out, cmd.OutOrStdout(), rep.WriteJSON); err != nil {
+				return err
+			}
+			if err := extra.write(cmd, rep); err != nil {
+				return err
+			}
+			g := probe.Gate{Mar2027: mar2027, StrictWarn: strictWarn, PQCHybrid: pqcHybrid}
+			if code := g.ExitCode(rep.Results); code != 0 {
+				return exitError{code}
+			}
+			return nil
+		},
+	}
+	pf.register(cmd, "hosts-file", "file with one host[:port] or https:// URL per line")
+	cmd.Flags().StringVarP(&out, "out", "o", "-", "write probe.json here (- for stdout)")
+	cmd.Flags().BoolVar(&mar2027, "check-mar2027", true, "exit 2 if Chrome will reject the chain on 2027-03-15")
+	cmd.Flags().BoolVar(&strictWarn, "strict", false, "with --check-mar2027, also exit 2 on WARN")
+	cmd.Flags().BoolVar(&pqcHybrid, "check-pqc-hybrid", true, "exit 2 if no hybrid PQC group is accepted or the PQ ClientHello breaks the handshake")
+	cmd.Flags().StringVar(&extra.cbom, "cbom", "", "also write a CycloneDX 1.7 CBOM here")
+	cmd.Flags().StringVar(&extra.html, "html", "", "also write the HTML scorecard here")
+	return cmd
+}
+
+func newAudit2027Cmd() *cobra.Command {
+	var (
+		pf       probeFlags
+		out      string
+		jsonOut  string
+		cbomPath string
+	)
+	cmd := &cobra.Command{
+		Use:   "audit-2027 [domain ...]",
+		Short: "One-command March 2027 readiness scorecard (HTML) for a list of domains",
+		Long: `Probes every domain and writes a self-contained HTML scorecard covering the
+Chrome ECDSA P-256 CA distrust (2027-03-15) and hybrid post-quantum key
+exchange support. The page has no external assets and no JavaScript.
+
+Exit codes: 0 no endpoint fails the cutoff, 1 a target could not be probed,
+2 at least one endpoint will be rejected by Chrome.`,
+		Example: `  qshift audit-2027 --domains domains.txt
+  qshift audit-2027 example.com api.example.com -o scorecard.html --json probe.json`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			rep, err := pf.run(cmd, args)
+			if err != nil {
+				return err
+			}
+			if jsonOut != "" {
+				if err := writeTo(jsonOut, cmd.OutOrStdout(), rep.WriteJSON); err != nil {
+					return err
+				}
+			}
+			if err := (extraOutputs{cbom: cbomPath}).write(cmd, rep); err != nil {
+				return err
+			}
+			if err := writeTo(out, cmd.OutOrStdout(), func(w io.Writer) error { return report.WriteScorecard(w, rep) }); err != nil {
+				return err
+			}
+			if out != "-" && !pf.quiet {
+				fmt.Fprintf(cmd.ErrOrStderr(), "%s\nscorecard: %s\n", report.NewScorecard(rep).Headline, out)
+			}
+			g := probe.Gate{Mar2027: true}
+			if code := g.ExitCode(rep.Results); code != 0 {
+				return exitError{code}
+			}
+			return nil
+		},
+	}
+	pf.register(cmd, "domains", "file with one domain, host:port or https:// URL per line")
+	cmd.Flags().StringVarP(&out, "out", "o", "qshift-2027-scorecard.html", "write the HTML scorecard here (- for stdout); alias --html")
+	cmd.Flags().StringVar(&jsonOut, "json", "", "also write probe.json here")
+	cmd.Flags().StringVar(&cbomPath, "cbom", "", "also write a CycloneDX 1.7 CBOM here")
+	cmd.Flags().SetNormalizeFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {
+		if name == "html" {
+			name = "out"
+		}
+		return pflag.NormalizedName(name)
+	})
+	return cmd
+}
+
+// extraOutputs are optional side outputs shared by probe and audit-2027.
+type extraOutputs struct{ cbom, html string }
+
+func (e extraOutputs) write(cmd *cobra.Command, rep probe.Report) error {
+	if e.cbom != "" {
+		if err := writeTo(e.cbom, cmd.OutOrStdout(), cbom.FromProbe(rep).WriteJSON); err != nil {
+			return err
+		}
+	}
+	if e.html != "" {
+		if err := writeTo(e.html, cmd.OutOrStdout(), func(w io.Writer) error { return report.WriteScorecard(w, rep) }); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func newVersionCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "version",
+		Short: "Print the qshift version",
+		Run: func(cmd *cobra.Command, _ []string) {
+			fmt.Fprintf(cmd.OutOrStdout(), "qshift %s (%s)\n", version, runtime.Version())
+		},
+	}
+}
+
+// writeTo writes via fn to path, or to stdout when path is "-". Files are
+// written to a temp name and renamed so a failed run never leaves a partial file.
+func writeTo(path string, stdout io.Writer, fn func(io.Writer) error) error {
+	if path == "-" {
+		return fn(stdout)
+	}
+	tmp := path + ".tmp"
+	f, err := os.Create(tmp)
+	if err != nil {
+		return err
+	}
+	if err := fn(f); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return os.Rename(tmp, path)
+}

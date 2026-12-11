@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod # tests the minimum supported Go
+      - name: lint
+        run: make lint
+      - name: unit tests (incl. CycloneDX 1.7 schema validation, offline)
+        run: make test
+      - name: build (static, CGO-free)
+        run: make build
+      - name: version output
+        run: ./bin/qshift version
+
+  interop:
+    # Probe a real OpenSSL 3.5 s_server (harness/Dockerfile.openssl35).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+      - name: OpenSSL 3.5 interop
+        run: make interop

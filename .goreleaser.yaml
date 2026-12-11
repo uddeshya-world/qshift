@@ -1,0 +1,104 @@
+# GoReleaser v2. Static CGO-free binaries for macOS/Linux/Windows, signed
+# checksums, SBOMs, multi-arch container image, Homebrew cask.
+# Validate locally: go run github.com/goreleaser/goreleaser/v2@v2.12.0 check
+version: 2
+
+project_name: qshift
+
+before:
+  hooks:
+    - go mod tidy
+    - go test -count=1 ./...
+
+builds:
+  - id: qshift
+    main: ./cmd/qshift
+    binary: qshift
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+    mod_timestamp: "{{ .CommitTimestamp }}" # reproducible builds
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+
+checksum:
+  name_template: checksums.sha256
+  algorithm: sha256
+
+# Keyless cosign signature over the checksums file (same scheme as gapproof).
+# Verify: cosign verify-blob checksums.sha256 --bundle checksums.sha256.sigstore.json \
+#   --certificate-identity-regexp '^https://github.com/uddeshya-world/qshift/\.github/workflows/release\.yml@refs/tags/v' \
+#   --certificate-oidc-issuer https://token.actions.githubusercontent.com
+signs:
+  - id: checksums
+    cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args: ["sign-blob", "--yes", "--bundle=${signature}", "${artifact}"]
+    output: true
+
+sboms:
+  - artifacts: archive # needs syft on PATH (installed in the release workflow)
+
+# Container: distroless/static ships CA certificates, which the probe needs to
+# verify chains. Runs as nonroot. Write reports to stdout (-o -) or mount a
+# directory writable by uid 65532. One multi-arch manifest per tag.
+dockers_v2:
+  - id: qshift
+    dockerfile: Dockerfile
+    images:
+      - ghcr.io/uddeshya-world/qshift
+    tags:
+      - "{{ .Version }}"
+      - "{{ if not .Prerelease }}latest{{ end }}" # empty templates are skipped
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      org.opencontainers.image.source: https://github.com/uddeshya-world/qshift
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.description: Post-quantum readiness CLI (Chrome P-256 CA 2027 check, hybrid ML-KEM TLS probe, CycloneDX CBOM)
+
+# `brew install uddeshya-world/tap/qshift`. Needs the uddeshya-world/homebrew-tap
+# repo and a HOMEBREW_TAP_GITHUB_TOKEN secret; skipped when the token is absent.
+homebrew_casks:
+  - name: qshift
+    repository:
+      owner: uddeshya-world
+      name: homebrew-tap
+      token: '{{ index .Env "HOMEBREW_TAP_GITHUB_TOKEN" }}'
+    skip_upload: '{{ if index .Env "HOMEBREW_TAP_GITHUB_TOKEN" }}false{{ else }}true{{ end }}'
+    homepage: https://github.com/uddeshya-world/qshift
+    description: "Post-quantum readiness CLI: Chrome March 2027 P-256 CA check, hybrid ML-KEM TLS probe, CycloneDX CBOM"
+    hooks:
+      post:
+        # Binaries are not notarized yet; drop the quarantine flag so macOS runs them.
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/qshift"]
+          end
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude: ["^docs:", "^test:", "^chore:"]
+
+release:
+  github:
+    owner: uddeshya-world
+    name: qshift
+  draft: true # a human reviews and publishes
