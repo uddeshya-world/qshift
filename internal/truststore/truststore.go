@@ -8,13 +8,43 @@ package truststore
 import (
 	"crypto/x509"
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strconv"
+	"time"
 )
 
 //go:embed chrome_roots.pem
 var chromePEM []byte
+
+//go:embed chrome_constraints.json
+var chromeConstraintsJSON []byte
+
+// Constraint is a Chrome Root Store term limit on one anchor: from Chrome
+// MinChromeVersion on, the anchor is trusted only for certificates whose
+// earliest SCT is at or before SCTNotAfter.
+type Constraint struct {
+	SCTNotAfter      time.Time
+	MinChromeVersion string
+}
+
+// ChromeConstraints returns anchor constraints keyed by the anchor
+// certificate's SHA-256 (hex).
+func ChromeConstraints() (map[string]Constraint, error) {
+	var raw map[string]struct {
+		SCTNotAfter      int64  `json:"sctNotAfterUnix"`
+		MinChromeVersion string `json:"minChromeVersion"`
+	}
+	if err := json.Unmarshal(chromeConstraintsJSON, &raw); err != nil {
+		return nil, fmt.Errorf("embedded Chrome constraints: %w", err)
+	}
+	out := make(map[string]Constraint, len(raw))
+	for k, v := range raw {
+		out[k] = Constraint{SCTNotAfter: time.Unix(v.SCTNotAfter, 0).UTC(), MinChromeVersion: v.MinChromeVersion}
+	}
+	return out, nil
+}
 
 // Info describes an embedded store.
 type Info struct {

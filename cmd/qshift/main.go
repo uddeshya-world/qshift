@@ -115,7 +115,11 @@ func (f *probeFlags) run(cmd *cobra.Command, args []string) (probe.Report, error
 		if err != nil {
 			return probe.Report{}, err
 		}
-		opts.Roots, trust = pool, info.String()
+		limits, err := truststore.ChromeConstraints()
+		if err != nil {
+			return probe.Report{}, err
+		}
+		opts.Roots, opts.AnchorLimits, trust = pool, limits, info.String()
 	case "system":
 		trust = "system (" + runtime.GOOS + ")"
 	default:
@@ -130,7 +134,7 @@ func (f *probeFlags) run(cmd *cobra.Command, args []string) (probe.Report, error
 		if !pool.AppendCertsFromPEM(pem) {
 			return probe.Report{}, fmt.Errorf("%s: no PEM certificates found", f.rootsFile)
 		}
-		opts.Roots = pool
+		opts.Roots, opts.AnchorLimits = pool, nil
 		trust = "custom bundle " + f.rootsFile
 	}
 

@@ -10,3 +10,5 @@ bin/
 dist/
 *.tmp
 docs/private/
+# Public Chrome Root Store certificates (no keys) embedded by internal/truststore
+!internal/truststore/chrome_roots.pem

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/uddeshya-world/qshift/internal/deadlines"
+	"github.com/uddeshya-world/qshift/internal/truststore"
 )
 
 // Hybrid groups probed individually. Order is the report order.
@@ -34,6 +35,10 @@ type Options struct {
 	Timeout time.Duration
 	// Roots replaces the system trust store when non-nil.
 	Roots *x509.CertPool
+	// AnchorLimits holds Chrome Root Store term limits keyed by anchor SHA-256.
+	// Set it only with the Chrome store: paths ending at a limited anchor are
+	// distrusted when the leaf's earliest SCT is after the limit.
+	AnchorLimits map[string]truststore.Constraint
 	// Deadline defaults to deadlines.ChromeP256CADistrust.At.
 	Deadline time.Time
 	// Now defaults to time.Now.
@@ -170,11 +175,11 @@ func Probe(ctx context.Context, t Target, opts Options) Result {
 	}
 	r.PQC = pqc
 
-	r.Chain, r.Mar2027 = o.analyzeChain(t, st.PeerCertificates)
+	r.Chain, r.Mar2027 = o.analyzeChain(t, st.PeerCertificates, st.SignedCertificateTimestamps)
 	return r
 }
 
-func (o Options) analyzeChain(t Target, peers []*x509.Certificate) (*Chain, *Mar2027) {
+func (o Options) analyzeChain(t Target, peers []*x509.Certificate, tlsSCTs [][]byte) (*Chain, *Mar2027) {
 	c := &Chain{}
 	for _, p := range peers {
 		c.Served = append(c.Served, describeCert(p))
@@ -217,7 +222,12 @@ func (o Options) analyzeChain(t Target, peers []*x509.Certificate) (*Chain, *Mar
 		sort.Slice(c.VerifiedPaths, func(i, j int) bool { return less(c.VerifiedPaths[i], c.VerifiedPaths[j]) })
 		sort.Slice(c.Roots, func(i, j int) bool { return c.Roots[i].SHA256 < c.Roots[j].SHA256 })
 	}
+	var tl termLimits
+	if verr == nil && len(o.AnchorLimits) > 0 {
+		paths, tl = applyAnchorLimits(peers[0], tlsSCTs, paths, o.AnchorLimits)
+	}
 	m := evaluateMar2027(peers, paths, verr, o.Deadline, o.Now())
+	tl.apply(&m, peers, o.Now())
 	return c, &m
 }
 

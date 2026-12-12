@@ -3,7 +3,9 @@ package truststore
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/sha256"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/pem"
 	"testing"
 )
@@ -43,4 +45,33 @@ func TestChromeStore(t *testing.T) {
 	}
 	// Chrome's 2026-12-03 announcement counts 3 P-256 roots in the store.
 	t.Logf("%s: %d P-256 roots", info, p256)
+}
+
+func TestChromeConstraints(t *testing.T) {
+	cs, err := ChromeConstraints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cs) == 0 {
+		t.Fatal("no constraints")
+	}
+	// Every constrained anchor must be in the store.
+	have := map[string]bool{}
+	for rest := ChromePEM(); ; {
+		var b *pem.Block
+		b, rest = pem.Decode(rest)
+		if b == nil {
+			break
+		}
+		sum := sha256.Sum256(b.Bytes)
+		have[hex.EncodeToString(sum[:])] = true
+	}
+	for sha, c := range cs {
+		if !have[sha] {
+			t.Errorf("constraint for anchor %s not in store", sha)
+		}
+		if c.SCTNotAfter.Year() < 2020 || c.MinChromeVersion == "" {
+			t.Errorf("implausible constraint %s: %+v", sha, c)
+		}
+	}
 }

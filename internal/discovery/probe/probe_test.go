@@ -57,6 +57,9 @@ func TestProbeMar2027(t *testing.T) {
 			if r.Error != "" {
 				t.Fatalf("probe error: %s", r.Error)
 			}
+			if wantRoot := tc.rootKind == "p256"; r.Mar2027.RootP256 != wantRoot {
+				t.Errorf("RootP256 = %v, want %v", r.Mar2027.RootP256, wantRoot)
+			}
 			if !r.Chain.Verified {
 				t.Fatalf("chain not verified: %s", r.Chain.VerifyError)
 			}

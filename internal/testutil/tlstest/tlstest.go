@@ -11,6 +11,8 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/asn1"
+	"encoding/binary"
 	"io"
 	"math/big"
 	"net"
@@ -105,6 +107,38 @@ func NewLeaf(t testing.TB, issuer CA, notAfter time.Time) (*x509.Certificate, cr
 		NotAfter:    notAfter,
 		KeyUsage:    x509.KeyUsageDigitalSignature,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	return issue(t, tmpl, key, issuer.Cert, issuer.Key), key
+}
+
+// NewLeafWithSCT issues a leaf like NewLeaf carrying one embedded SCT with
+// the given timestamp (RFC 6962; the signature bytes are not valid, which is
+// fine because qshift reads only the timestamp).
+func NewLeafWithSCT(t testing.TB, issuer CA, notAfter, sctAt time.Time) (*x509.Certificate, crypto.Signer) {
+	t.Helper()
+	sct := []byte{0}                       // version v1
+	sct = append(sct, make([]byte, 32)...) // log id
+	sct = binary.BigEndian.AppendUint64(sct, uint64(sctAt.UnixMilli()))
+	sct = append(sct, 0, 0)          // no extensions
+	sct = append(sct, 4, 3, 0, 1, 0) // ecdsa-sha256, 1-byte signature
+	item := binary.BigEndian.AppendUint16(nil, uint16(len(sct)))
+	item = append(item, sct...)
+	list := binary.BigEndian.AppendUint16(nil, uint16(len(item)))
+	list = append(list, item...)
+	val, err := asn1.Marshal(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := GenKey(t, "p256")
+	tmpl := &x509.Certificate{
+		Subject:         pkix.Name{CommonName: "localhost"},
+		DNSNames:        []string{"localhost"},
+		IPAddresses:     []net.IP{net.ParseIP("127.0.0.1")},
+		NotBefore:       time.Now().Add(-time.Hour),
+		NotAfter:        notAfter,
+		KeyUsage:        x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		ExtraExtensions: []pkix.Extension{{Id: asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 11129, 2, 4, 2}, Value: val}},
 	}
 	return issue(t, tmpl, key, issuer.Cert, issuer.Key), key
 }

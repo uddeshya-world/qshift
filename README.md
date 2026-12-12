@@ -2,7 +2,8 @@
 
 Post-quantum migration CLI. The current release covers live TLS endpoints:
 
-- **March 2027 check.** Chrome 164+ stops trusting chains with an ECDSA P-256 **CA** key on **2027-03-15** ([Chrome Root Program](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o)).
+- **March 2027 check.** Chrome and Microsoft Edge stop trusting chains with an ECDSA P-256 **CA** key on **2027-03-15** ([Chrome Root Program](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o), [Microsoft Trusted Root Program](https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md)). Windows removes trust in P-256 **root** certificates earlier, on **2027-02-23**; qshift flags chains whose root is P-256.
+- **Chrome root term limits.** Chrome trusts 44 of its 95 roots only for certificates logged in CT on or before a set date. qshift reads the certificate's earliest SCT and reports chains Chrome already rejects, and renewals that will need a different root.
 - **Hybrid PQ key exchange.** Which of `X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` the endpoint accepts.
 - **PQ ClientHello breakage.** Flags endpoints where a classical ClientHello works but the ~1.5 KB post-quantum one fails (middleboxes that mishandle a ClientHello split across TCP segments).
 
@@ -42,8 +43,8 @@ Target files take one `host`, `host:port` or `https://` URL per line. `#` starts
 ### Verdicts (March 2027)
 | Verdict | Meaning |
 |---|---|
-| FAIL | Every trusted path contains a P-256 CA key, and the current certificate is still valid on the cutoff. Chrome will reject the site before the certificate expires. |
-| WARN | A P-256 CA is involved, but the current certificate expires first: its renewal must come from a P-384 or RSA-3072+ CA. Also used when a clean alternative path exists. |
+| FAIL | Every trusted path contains a P-256 CA key, and the current certificate is still valid on the cutoff: Chrome will reject the site before the certificate expires. Also used when every path ends at a root whose Chrome term limit the certificate misses: Chrome rejects it today. |
+| WARN | A P-256 CA is involved, but the current certificate expires first: its renewal must come from a P-384 or RSA-3072+ CA. Also used when a clean alternative path exists, or when the root's Chrome term limit falls before the certificate expires. |
 | PASS | No CA on any trusted path uses P-256. |
 | UNKNOWN | The chain does not verify against the trust store (private PKI, misconfiguration). |
 
@@ -52,7 +53,8 @@ Leaf (subscriber) P-256 keys are **not** affected by Chrome's rule; the report s
 For affected chains the report gives a **renewal cutoff**: the cutoff minus the current certificate's lifetime. A same-CA renewal issued on or after that date is still valid on 2027-03-15, so Chrome will reject it. For a 90-day certificate the cutoff is 2026-12-15.
 
 ## Limitations
-- Paths are verified against an embedded copy of the **Chrome Root Store** by default (`--trust-store chrome`; refresh with `make update-chrome-roots`). Use `--trust-store system` for the OS store, or `--roots bundle.pem` for private PKI. Chrome's per-anchor constraints (Chrome-version ranges and SCT-date distrusts, on 44 of the 95 anchors) are not evaluated yet.
+- Paths are verified against an embedded copy of the **Chrome Root Store** by default (`--trust-store chrome`; refresh with `make update-chrome-roots`). Use `--trust-store system` for the OS store, or `--roots bundle.pem` for private PKI. Chrome's per-anchor term limits are applied only with the Chrome store, as current Chrome (M153+) applies them. SCT signatures are not verified; the timestamp is used only to place the certificate against the limit.
+- Edge and Windows verdicts reuse the Chrome Root Store. Edge's own root store may differ, and Microsoft has not said whether Windows will also reject P-256 intermediates.
 - The ClientHello is Go's, not Chrome's: Chrome's is somewhat larger (GREASE, extra extensions).
 - TCP only; QUIC/HTTP3 is not probed.
 

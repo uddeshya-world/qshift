@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/uddeshya-world/qshift/internal/deadlines"
 )
 
 // CertInfo is the public, non-secret description of one certificate.
@@ -52,8 +54,11 @@ type Mar2027 struct {
 	LeafNotAfter time.Time     `json:"leafNotAfter"`
 	LeafOutlives bool          `json:"leafValidOnDeadline"`
 	// LeafKeyP256 is informational: Chrome's rule does not cover leaf keys.
-	LeafKeyP256 bool       `json:"leafKeyP256"`
-	P256CAs     []CertInfo `json:"p256CAs,omitempty"`
+	LeafKeyP256 bool `json:"leafKeyP256"`
+	// RootP256 is set when a verified path ends at a P-256 root: Windows
+	// removes trust in those roots earlier (deadlines.WindowsP256RootDistrust).
+	RootP256 bool       `json:"rootKeyP256,omitempty"`
+	P256CAs  []CertInfo `json:"p256CAs,omitempty"`
 	// RenewalCutoff is set when a P-256 CA is on every trusted path: a renewal
 	// with the current certificate's lifetime, issued by the same CA on or
 	// after this instant, will still be valid on the deadline and fail.
@@ -61,6 +66,24 @@ type Mar2027 struct {
 	Recommendation string     `json:"recommendation,omitempty"`
 	Reasons        []string   `json:"reasons"`
 	DaysToDeadline int        `json:"daysToDeadline"`
+	// ChromeTermLimit is set when a trusted path ends at a Chrome Root Store
+	// anchor with an SCT-date term limit.
+	ChromeTermLimit *TermLimit `json:"chromeTermLimit,omitempty"`
+}
+
+// TermLimit records a Chrome Root Store anchor constraint and how the leaf
+// relates to it.
+type TermLimit struct {
+	Anchor string `json:"anchor"`
+	// SCTNotAfter: Chrome trusts the anchor only for certificates whose
+	// earliest SCT is at or before this instant.
+	SCTNotAfter time.Time `json:"sctNotAfter"`
+	EarliestSCT time.Time `json:"earliestSct"`
+	// SCTSource is embedded-sct, tls-sct or notBefore (no SCT found).
+	SCTSource string `json:"sctSource"`
+	// DistrustedNow: every trusted path is cut by a term limit, so current
+	// Chrome already rejects this certificate.
+	DistrustedNow bool `json:"distrustedNow"`
 }
 
 // ReplacementAdvice is what Chrome asked CAs to move to.
@@ -158,7 +181,6 @@ func evaluateMar2027(served []*x509.Certificate, verified [][]*x509.Certificate,
 	m.LeafNotAfter = leaf.NotAfter.UTC()
 	m.LeafOutlives = !leaf.NotAfter.Before(deadline)
 	m.LeafKeyP256 = isP256(leaf)
-	day := func(t time.Time) string { return t.UTC().Format("2006-01-02") }
 
 	seen := map[string]bool{}
 	collect := func(path []*x509.Certificate) {
@@ -222,6 +244,17 @@ func evaluateMar2027(served []*x509.Certificate, verified [][]*x509.Certificate,
 	default:
 		m.Status = StatusPass
 		m.Reasons = append(m.Reasons, "no CA certificate on any trusted path uses a P-256 key")
+	}
+	for _, p := range verified {
+		if isP256(p[len(p)-1]) {
+			m.RootP256 = true
+		}
+	}
+	if m.RootP256 {
+		w := deadlines.WindowsP256RootDistrust
+		m.Reasons = append(m.Reasons, fmt.Sprintf(
+			"the root itself has a P-256 key: Windows removes trust in P-256 roots on %s, earlier than Chrome and Edge, so clients using the Windows trust store fail first",
+			w.At.Format("2006-01-02")))
 	}
 	if m.LeafKeyP256 {
 		m.Reasons = append(m.Reasons, "the site certificate's own key is ECDSA P-256; that is not affected, because Chrome's rule covers CA keys only")

@@ -112,9 +112,9 @@ a{color:var(--accent)}
   <strong>Method.</strong>
   <ul>
     <li>Each endpoint gets standard TLS handshakes: one with a classical ClientHello, one with Go's default post-quantum ClientHello, and one per hybrid group (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024). No application data is sent.</li>
-    <li><strong>FAIL</strong>: every trusted path contains a CA certificate with an ECDSA P-256 key, and the current certificate is still valid on {{date $r.Deadline.At}}. <strong>WARN</strong>: a P-256 CA is involved but the current certificate expires first, or a clean alternative path exists. <strong>UNKNOWN</strong>: the chain did not verify against the trust store used.</li>
+    <li><strong>FAIL</strong>: every trusted path contains a CA certificate with an ECDSA P-256 key, and the current certificate is still valid on {{date $r.Deadline.At}}, or Chrome already rejects it because the root's term limit has passed. <strong>WARN</strong>: a P-256 CA is involved but the current certificate expires first, or a clean alternative path exists. <strong>UNKNOWN</strong>: the chain did not verify against the trust store used.</li>
     <li>Trust store: {{$r.TrustStore}}. It can differ from the Chrome Root Store; the rule applies only to chains ending in a Chrome Root Store root, so private PKI is not affected.</li>
-    <li>Source: <a href="{{$r.Deadline.Source}}">Chrome Root Program announcement</a> (checked {{$r.Deadline.Checked}}).</li>
+    <li>Source: <a href="{{$r.Deadline.Source}}">Chrome Root Program announcement</a> (checked {{$r.Deadline.Checked}}). Microsoft Edge applies the same rule on the same date; Windows removes trust in P-256 <em>root</em> certificates earlier, on 23 Feb 2027 (<a href="https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md">Microsoft Trusted Root Program</a>).</li>
   </ul>
   <p>qshift {{$r.Version}}</p>
 </footer>
