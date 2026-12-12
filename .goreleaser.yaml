@@ -102,3 +102,4 @@ release:
     owner: uddeshya-world
     name: qshift
   draft: true # a human reviews and publishes
+  prerelease: auto # -rc/-beta tags are marked pre-release
