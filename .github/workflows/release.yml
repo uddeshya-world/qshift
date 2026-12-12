@@ -3,6 +3,7 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch: # run against a tag: gh workflow run release --ref vX.Y.Z
 
 permissions:
   contents: write # create the (draft) GitHub release
