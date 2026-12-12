@@ -70,7 +70,7 @@ func TestHelpListsCommands(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	for _, c := range []string{"probe", "audit-2027", "version"} {
+	for _, c := range []string{"probe", "audit-2027", "scan", "version"} {
 		if !strings.Contains(out, c) {
 			t.Errorf("--help missing %s", c)
 		}
@@ -153,6 +153,63 @@ func TestProbeSideOutputs(t *testing.T) {
 		if st, err := os.Stat(f); err != nil || st.Size() == 0 {
 			t.Errorf("%s not written: %v", f, err)
 		}
+	}
+}
+
+func TestScanCommand(t *testing.T) {
+	dir := t.TempDir()
+	clean := filepath.Join(dir, "clean")
+	dirty := filepath.Join(dir, "dirty")
+	for _, d := range []string{clean, dirty} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p384 := tlstest.NewCA(t, "P384 Root", "p384", nil)
+	p256 := tlstest.NewCA(t, "P256 Root", "p256", nil)
+	pemOf := func(c *x509.Certificate) []byte {
+		return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.Raw})
+	}
+	if err := os.WriteFile(filepath.Join(clean, "ca.crt"), pemOf(p384.Cert), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirty, "ca.crt"), pemOf(p256.Cert), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out, code := run(t, "scan", clean)
+	if code != 0 || !strings.Contains(out, "1 findings") || !strings.Contains(out, "P-256 CA certificates: 0") {
+		t.Fatalf("clean: exit %d\n%s", code, out)
+	}
+
+	bomPath := filepath.Join(dir, "cbom.json")
+	out, code = run(t, "scan", "--json", "--cbom", bomPath, clean, dirty)
+	if code != 2 {
+		t.Fatalf("dirty: exit %d, want 2", code)
+	}
+	var rep struct {
+		Summary struct {
+			Findings int `json:"findings"`
+			P256CA   int `json:"p256CA"`
+		} `json:"summary"`
+		Findings []struct {
+			P256CA bool `json:"p256CA"`
+		} `json:"findings"`
+	}
+	if err := json.Unmarshal([]byte(out), &rep); err != nil || rep.Summary.Findings != 2 || rep.Summary.P256CA != 1 || len(rep.Findings) != 2 {
+		t.Fatalf("json: %v %+v", err, rep)
+	}
+	if st, err := os.Stat(bomPath); err != nil || st.Size() == 0 {
+		t.Errorf("cbom not written: %v", err)
+	}
+
+	root := newRoot()
+	root.SetArgs([]string{"scan", filepath.Join(dir, "missing")})
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	var ee exitError
+	if err := root.Execute(); err == nil || errors.As(err, &ee) {
+		t.Fatalf("missing path must be a plain runtime error (exit 1), got %v", err)
 	}
 }
 

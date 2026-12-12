@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
@@ -89,7 +90,8 @@ type TermLimit struct {
 // ReplacementAdvice is what Chrome asked CAs to move to.
 const ReplacementAdvice = "reissue from a CA chain whose root and intermediates use ECDSA P-384 or RSA-3072+ keys (leaf key may stay P-256)"
 
-func describeCert(c *x509.Certificate) CertInfo {
+// DescribeCert builds the public, non-secret CertInfo for c.
+func DescribeCert(c *x509.Certificate) CertInfo {
 	sum := sha256.Sum256(c.Raw)
 	spki := sha256.Sum256(c.RawSubjectPublicKeyInfo)
 	alg, vuln := keyAlgorithm(c)
@@ -116,31 +118,44 @@ func name(cn, full string) string {
 	return full
 }
 
+// KeyDesc is the non-secret description of a public key.
+type KeyDesc struct {
+	Algorithm  string // "RSA-2048", "ECDSA-P256", "Ed25519", "X25519"
+	Bits       int
+	Curve      string // ECDSA curve in NIST form ("P-256"); empty otherwise
+	Vulnerable bool   // broken by a cryptographically relevant quantum computer (Shor)
+}
+
+// DescribeKey describes a parsed public key; ok is false for key types qshift
+// does not classify.
+func DescribeKey(pub any) (d KeyDesc, ok bool) {
+	switch k := pub.(type) {
+	case *rsa.PublicKey:
+		return KeyDesc{Algorithm: fmt.Sprintf("RSA-%d", k.N.BitLen()), Bits: k.N.BitLen(), Vulnerable: true}, true
+	case *ecdsa.PublicKey:
+		return KeyDesc{Algorithm: "ECDSA-" + curveName(k.Curve), Bits: k.Curve.Params().BitSize, Curve: k.Curve.Params().Name, Vulnerable: true}, true
+	case ed25519.PublicKey:
+		return KeyDesc{Algorithm: "Ed25519", Bits: 256, Vulnerable: true}, true
+	case *ecdh.PublicKey:
+		if k.Curve() == ecdh.X25519() {
+			return KeyDesc{Algorithm: "X25519", Bits: 256, Vulnerable: true}, true
+		}
+	}
+	return KeyDesc{}, false
+}
+
 // keyAlgorithm names the certificate's public key and reports whether it is
 // broken by a cryptographically relevant quantum computer (Shor).
 func keyAlgorithm(c *x509.Certificate) (string, bool) {
-	switch k := c.PublicKey.(type) {
-	case *rsa.PublicKey:
-		return fmt.Sprintf("RSA-%d", k.N.BitLen()), true
-	case *ecdsa.PublicKey:
-		return "ECDSA-" + curveName(k.Curve), true
-	case ed25519.PublicKey:
-		return "Ed25519", true
-	default:
-		return "UNKNOWN(" + c.PublicKeyAlgorithm.String() + ")", false
+	if d, ok := DescribeKey(c.PublicKey); ok {
+		return d.Algorithm, d.Vulnerable
 	}
+	return "UNKNOWN(" + c.PublicKeyAlgorithm.String() + ")", false
 }
 
 func keyBits(c *x509.Certificate) int {
-	switch k := c.PublicKey.(type) {
-	case *rsa.PublicKey:
-		return k.N.BitLen()
-	case *ecdsa.PublicKey:
-		return k.Curve.Params().BitSize
-	case ed25519.PublicKey:
-		return 256
-	}
-	return 0
+	d, _ := DescribeKey(c.PublicKey)
+	return d.Bits
 }
 
 func curveName(c elliptic.Curve) string {
@@ -149,6 +164,10 @@ func curveName(c elliptic.Curve) string {
 	}
 	return strings.ReplaceAll(c.Params().Name, "-", "")
 }
+
+// IsP256CA reports whether c is a CA certificate with an ECDSA P-256 key, the
+// case Chrome and Edge distrust from deadlines.ChromeP256CADistrust.
+func IsP256CA(c *x509.Certificate) bool { return c.IsCA && isP256(c) }
 
 func isP256(c *x509.Certificate) bool {
 	k, ok := c.PublicKey.(*ecdsa.PublicKey)
@@ -188,7 +207,7 @@ func evaluateMar2027(served []*x509.Certificate, verified [][]*x509.Certificate,
 			if !isP256(c) {
 				continue
 			}
-			ci := describeCert(c)
+			ci := DescribeCert(c)
 			if !seen[ci.SHA256] {
 				seen[ci.SHA256] = true
 				m.P256CAs = append(m.P256CAs, ci)

@@ -55,6 +55,18 @@ type Component struct {
 	Name             string           `json:"name"`
 	CryptoProperties CryptoProperties `json:"cryptoProperties"`
 	Properties       []Property       `json:"properties,omitempty"`
+	Evidence         *Evidence        `json:"evidence,omitempty"`
+}
+
+// Evidence records where a component was found (CycloneDX component evidence).
+type Evidence struct {
+	Occurrences []Occurrence `json:"occurrences"`
+}
+
+type Occurrence struct {
+	Location string `json:"location"`
+	Line     int    `json:"line,omitempty"`
+	Offset   int    `json:"offset,omitempty"`
 }
 
 type CryptoProperties struct {

@@ -18,6 +18,7 @@ import (
 
 	"github.com/uddeshya-world/qshift/internal/cbom"
 	"github.com/uddeshya-world/qshift/internal/deadlines"
+	"github.com/uddeshya-world/qshift/internal/discovery/files"
 	"github.com/uddeshya-world/qshift/internal/discovery/probe"
 	"github.com/uddeshya-world/qshift/internal/report"
 	"github.com/uddeshya-world/qshift/internal/truststore"
@@ -51,7 +52,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newProbeCmd(), newAudit2027Cmd(), newVersionCmd())
+	root.AddCommand(newProbeCmd(), newAudit2027Cmd(), newScanCmd(), newVersionCmd())
 	return root
 }
 
@@ -272,6 +273,60 @@ func (e extraOutputs) write(cmd *cobra.Command, rep probe.Report) error {
 		}
 	}
 	return nil
+}
+
+func newScanCmd() *cobra.Command {
+	var (
+		asJSON   bool
+		cbomPath string
+	)
+	cmd := &cobra.Command{
+		Use:   "scan [path ...]",
+		Short: "Inventory certificates, keys and keystores on disk (default path: .)",
+		Long: `Walks each path (default ".") and identifies cryptographic material by content:
+PEM, DER and OpenSSH certificates and keys, plus PKCS#12 / JKS / JCEKS keystores
+(listed only; their contents are not inspected). Reports algorithm, key size,
+whether a key is encrypted, whether it is quantum-vulnerable, and ECDSA P-256 CA
+certificates (Chrome/Edge distrust 2027-03-15). Key bytes and passphrases are
+never printed. Symlinks are not followed; .git, node_modules, vendor, dist and
+bin are skipped, as are files over 10 MiB (counted as skipped).
+
+Exit codes (same convention as probe): 0 nothing to act on, 1 a path could not
+be read (runtime error), 2 at least one P-256 CA certificate was found.`,
+		Example: `  qshift scan
+  qshift scan ./deploy /etc/ssl --json
+  qshift scan . --cbom cbom.json`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				args = []string{"."}
+			}
+			rep, err := files.Scan(cmd.Context(), version, args)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				err = rep.WriteJSON(cmd.OutOrStdout())
+			} else {
+				err = rep.WriteText(cmd.OutOrStdout())
+			}
+			if err != nil {
+				return err
+			}
+			if cbomPath != "" {
+				doc := cbom.FromScan(rep, time.Now())
+				if err := writeTo(cbomPath, cmd.OutOrStdout(), doc.WriteJSON); err != nil {
+					return err
+				}
+			}
+			if code := rep.ExitCode(); code != 0 {
+				return exitError{code}
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "write the report as JSON on stdout instead of a table")
+	cmd.Flags().StringVar(&cbomPath, "cbom", "", "also write a CycloneDX 1.7 CBOM here (- for stdout)")
+	return cmd
 }
 
 func newVersionCmd() *cobra.Command {

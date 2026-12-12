@@ -74,6 +74,8 @@ func keyAlgorithm(name string, keyBits int) Algorithm {
 		return ecdsaKey(name, "nist/P-384", 192)
 	case name == "ECDSA-P521":
 		return ecdsaKey(name, "nist/P-521", 256)
+	case name == "X25519":
+		return groups["x25519"]
 	case name == "Ed25519":
 		return Algorithm{Name: name, OID: "1.3.101.112", Primitive: "signature", Family: "EdDSA", CryptoFunctions: []string{"sign", "verify"}, Classical: bits(128), QSL: 0}
 	default:

@@ -15,3 +15,6 @@ docs/private/
 
 # Private project memory (roadmap, decisions): read by Claude Code, never committed
 CLAUDE.local.md
+
+# Claude Code agent worktrees
+.claude/worktrees/

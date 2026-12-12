@@ -94,7 +94,7 @@ func checkRefs(t *testing.T, b BOM) {
 			need(c.BOMRef, p.SignatureAlgorithmRef)
 			need(c.BOMRef, p.SubjectPublicKeyRef)
 		}
-		if p := cp.RelatedCryptoMaterialProperties; p != nil {
+		if p := cp.RelatedCryptoMaterialProperties; p != nil && p.AlgorithmRef != "" { // optional: unknown for encrypted keys
 			need(c.BOMRef, p.AlgorithmRef)
 		}
 		for _, p := range c.Properties {

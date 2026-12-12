@@ -52,6 +52,14 @@ Leaf (subscriber) P-256 keys are **not** affected by Chrome's rule; the report s
 
 For affected chains the report gives a **renewal cutoff**: the cutoff minus the current certificate's lifetime. A same-CA renewal issued on or after that date is still valid on 2027-03-15, so Chrome will reject it. For a 90-day certificate the cutoff is 2026-12-15.
 
+## Scan files for keys and certificates
+```sh
+qshift scan [path ...] [--json] [--cbom cbom.json]   # default path: .
+```
+Identifies certificates, private and public keys (PEM, DER, OpenSSH) and keystores by content, not file name, and reports algorithm, key size, encryption, quantum vulnerability and ECDSA P-256 CA certificates (Chrome/Edge 2027-03-15; self-signed P-256 roots also Windows 2027-02-23). Key bytes are never printed. PKCS#12, JKS and JCEKS files are listed but not opened (parsing them needs a dependency). Symlinks are not followed, `.git`, `node_modules`, `vendor`, `dist` and `bin` are skipped, and files over 10 MiB are counted as skipped. `--cbom` emits certificates and keys with `evidence.occurrences[].location`; keystores are left out.
+
+Exit codes: `0` nothing to act on, `1` a path could not be read, `2` a P-256 CA certificate was found.
+
 ## Limitations
 - Paths are verified against an embedded copy of the **Chrome Root Store** by default (`--trust-store chrome`; refresh with `make update-chrome-roots`). Use `--trust-store system` for the OS store, or `--roots bundle.pem` for private PKI. Chrome's per-anchor term limits are applied only with the Chrome store, as current Chrome (M153+) applies them. SCT signatures are not verified; the timestamp is used only to place the certificate against the limit.
 - Edge and Windows verdicts reuse the Chrome Root Store. Edge's own root store may differ, and Microsoft has not said whether Windows will also reject P-256 intermediates.

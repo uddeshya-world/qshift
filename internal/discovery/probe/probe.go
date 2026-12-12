@@ -182,7 +182,7 @@ func Probe(ctx context.Context, t Target, opts Options) Result {
 func (o Options) analyzeChain(t Target, peers []*x509.Certificate, tlsSCTs [][]byte) (*Chain, *Mar2027) {
 	c := &Chain{}
 	for _, p := range peers {
-		c.Served = append(c.Served, describeCert(p))
+		c.Served = append(c.Served, DescribeCert(p))
 	}
 	var paths [][]*x509.Certificate
 	var verr error
@@ -210,10 +210,10 @@ func (o Options) analyzeChain(t Target, peers []*x509.Certificate, tlsSCTs [][]b
 		for _, p := range paths {
 			var fps []string
 			for _, cert := range p {
-				fps = append(fps, describeCert(cert).SHA256)
+				fps = append(fps, DescribeCert(cert).SHA256)
 			}
 			c.VerifiedPaths = append(c.VerifiedPaths, fps)
-			root := describeCert(p[len(p)-1])
+			root := DescribeCert(p[len(p)-1])
 			if !seenRoot[root.SHA256] {
 				seenRoot[root.SHA256] = true
 				c.Roots = append(c.Roots, root)
