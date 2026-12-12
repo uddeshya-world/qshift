@@ -12,3 +12,6 @@ dist/
 docs/private/
 # Public Chrome Root Store certificates (no keys) embedded by internal/truststore
 !internal/truststore/chrome_roots.pem
+
+# Private project memory (roadmap, decisions): read by Claude Code, never committed
+CLAUDE.local.md

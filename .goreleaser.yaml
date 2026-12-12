@@ -86,9 +86,10 @@ homebrew_casks:
     hooks:
       post:
         # Binaries are not notarized yet; drop the quarantine flag so macOS runs them.
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/qshift"]
+        # install_steps (GoReleaser >= 2.19) replaces the deprecated install hook.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/qshift"]
           end
 
 changelog:
