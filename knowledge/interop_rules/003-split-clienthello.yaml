@@ -1,0 +1,22 @@
+id: INTEROP-SPLIT-CLIENTHELLO
+title: The post-quantum ClientHello breaks the handshake (split across TCP segments)
+severity: high
+applies_to:
+  - endpoint:
+      pq_hello_breaks_handshake: true
+failure_mode: >-
+  A post-quantum ClientHello may no longer fit in a single TCP segment (OpenSSL
+  manual). Servers and middleboxes that do not loop on read() until the whole
+  ClientHello has arrived fail the handshake. qshift saw a classical ClientHello
+  succeed and the larger post-quantum one fail on this endpoint. The tldr.fail
+  site tabulates affected products (its table was last updated 2025-04-04; read
+  on 2026-12-13).
+mitigation:
+  - Fix the read loop in the server or upgrade the middlebox so it reassembles the ClientHello.
+  - Do not disable hybrid key exchange globally without testing; the failure is in the component that mishandles the split, not in hybrid key exchange itself.
+sources:
+  - url: https://tldr.fail/
+    checked: "2026-12-13"
+  - url: https://raw.githubusercontent.com/openssl/openssl/openssl-3.5/doc/man3/SSL_CTX_set1_curves.pod
+    checked: "2026-12-13"
+verified_by: field

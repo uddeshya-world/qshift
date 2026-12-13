@@ -1,0 +1,13 @@
+version: 1
+default:
+  shelf_life_years: 2
+assets:
+  - match: {host: "*.pay.example.com"}
+    shelf_life_years: 15
+    label: payments
+  - match: {path: "k8s/payments/**"}
+    shelf_life_years: 10
+    label: payments-config
+  - match: {host: "*.example.com"}
+    shelf_life_years: 0.5
+    label: marketing

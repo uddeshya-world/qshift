@@ -1,0 +1,18 @@
+id: INTEROP-WINDOWS-P256-ROOT-2027
+title: Windows removes trust in ECDSA P-256 root certificates on 2027-02-23
+severity: high
+applies_to:
+  - cert:
+      p256_root: true
+  - endpoint:
+      root_p256: true
+failure_mode: >-
+  The Microsoft Trusted Root Program, as announced on 2026-12-04, removes trust
+  in ECDSA P-256 root certificates on Windows from 2027-02-23. The announcement
+  covers roots only; it does not address intermediates.
+mitigation:
+  - Move the chain to a root that does not use a P-256 key before 2027-02-23.
+sources:
+  - url: https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md
+    checked: "2026-12-11"
+verified_by: vendor

@@ -1,0 +1,27 @@
+id: INTEROP-AWS-ELB-DEFAULT-2016-08
+title: ELBSecurityPolicy-2016-08 is the API, Terraform and Load Balancer Controller default, not the console default
+severity: high
+applies_to:
+  - finding:
+      rule_ids: [TLSCONF-TLS13-DISABLED]
+      directive:
+        - ssl_policy
+        - alb.ingress.kubernetes.io/ssl-policy
+        - service.beta.kubernetes.io/aws-load-balancer-ssl-negotiation-policy
+      value: [ELBSecurityPolicy-2016-08]
+failure_mode: >-
+  ELBSecurityPolicy-2016-08 is the default when an HTTPS or TLS listener is
+  created through the API, the Terraform aws_lb_listener resource or the AWS
+  Load Balancer Controller without an explicit policy, while the console default
+  is ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09. Infrastructure created by code
+  therefore silently gets a policy with no TLS 1.3 and no hybrid key exchange.
+mitigation:
+  - Set the policy explicitly; ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09 is the console default and offers hybrid post-quantum key exchange.
+sources:
+  - url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html
+    checked: "2026-12-13"
+  - url: https://raw.githubusercontent.com/hashicorp/terraform-provider-aws/main/website/docs/r/lb_listener.html.markdown
+    checked: "2026-12-13"
+  - url: https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/ingress/annotations/
+    checked: "2026-12-13"
+verified_by: vendor

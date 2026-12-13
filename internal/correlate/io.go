@@ -164,3 +164,36 @@ func (r Report) WriteText(w io.Writer) error {
 	p("scan findings: %d high, %d medium only, %d unmatched\n", s.FindingsHigh, s.FindingsMediumOnly, s.FindingsUnmatched)
 	return err
 }
+
+// LoadReport reads a correlation report written by `qshift correlate --json`.
+func LoadReport(path string) (Report, error) {
+	data, err := readAll(path)
+	if err != nil {
+		return Report{}, err
+	}
+	return ParseReport(data)
+}
+
+// ParseReport decodes and validates correlation JSON.
+func ParseReport(data []byte) (Report, error) {
+	var rep Report
+	if err := json.Unmarshal(data, &rep); err != nil {
+		return rep, fmt.Errorf("correlation report: %w", err)
+	}
+	if rep.Tool != "qshift correlate" || rep.Endpoints == nil {
+		return rep, errors.New("correlation report: not output of `qshift correlate --json`")
+	}
+	for _, e := range rep.Endpoints {
+		for _, c := range e.Correlations {
+			if !c.Reachability.Valid() {
+				return rep, fmt.Errorf("correlation report: invalid reachability %q", c.Reachability)
+			}
+		}
+	}
+	for _, a := range rep.Unmatched {
+		if !a.Reachability.Valid() {
+			return rep, fmt.Errorf("correlation report: invalid reachability %q", a.Reachability)
+		}
+	}
+	return rep, nil
+}

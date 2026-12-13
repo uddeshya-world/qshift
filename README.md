@@ -109,6 +109,32 @@ Reachability uses the single enum `REACHABLE_PRODUCTION | REACHABLE_STATIC | DOR
 
 `--json` prints one entry per endpoint (target, Mar-2027 status, hybrid support, correlations with `path`, `line`, `kind`, `rules`, `match`, `confidence`, `reachability`), the unmatched scan assets and a summary. Output is sorted and carries no timestamp beyond the probe report's own. `--cbom` writes one CycloneDX 1.7 BOM merging the probe and scan components, deduplicated by `bom-ref`; scan-derived components get `qshift:reachability` and one `qshift:correlation` property per matching endpoint (`cert-sha256 api.example.com:443`). Configuration findings stay out of the CBOM. Exit codes: `0` done (matching nothing is not an error), `1` an input is missing or not a probe/scan report.
 
+## Plan the migration
+```sh
+qshift plan --correlate correlated.json [--context business_context.yaml] [--json plan.json] [--html plan.html]
+qshift plan --probe probe.json --scan scan.json ...          # correlates first
+```
+Scores every probed endpoint and every scanned finding that is quantum-vulnerable, matches sourced interop rules and sorts the work into three tracks: **immediate** (under the 2027 P-256 CA or root cutoffs), **near-term** (classical key exchange: no TLS 1.3, pinned groups, no `-PQ-` policy) and **long-term** (classical signatures and CAs, dormant assets). Each asset carries its score, the component values and a reason for each, the endpoints that evidence it (`path:line` to endpoint), the matched interop rules with mitigation and sources, and one recommended action from a fixed table. Where no viable post-quantum replacement exists (X.509 web PKI signatures) the action says "agility wrapper only". Findings that are not scored (legacy protocols, certificate references, unreachable endpoints) are listed in an appendix. The default output is a table; `--json` and `--html` write files (`--json -` prints only the JSON). Exit codes: `0` done, `1` an input is missing or invalid. There is no gate.
+
+`Score = 0.35*QV + 0.25*Reach + 0.20*Shelf + 0.20*Deadline`, rounded half away from zero to 0-100.
+- **QV** is an ordered tier, first match wins: 100 for classical key exchange or KEM (an endpoint with no hybrid group, `TLSCONF-TLS13-DISABLED`, `TLSCONF-GROUPS-NO-HYBRID`, a KMS key used for `ENCRYPT_DECRYPT` or `KEY_AGREEMENT`, which is also the default when `key_usage` is unset); 60 for classical signatures and CAs (certificates and keys, a probed chain, ACM, `tls_private_key`, cert-manager, KMS `SIGN_VERIFY`); otherwise the asset is not scored. AES-128 is informational only.
+- **Reach**: `REACHABLE_PRODUCTION` 100, `REACHABLE_STATIC` 75, `UNKNOWN` 10, `DORMANT_LIBRARY` 10 (one table in `internal/planner/hndl_scorer.go`).
+- **Deadline**: 100 for assets under the Chrome/Edge 2027-03-15 or Windows 2027-02-23 P-256 cutoffs (endpoint Mar-2027 FAIL or WARN, a P-256 CA or root certificate, a certificate served on such a chain); 70 for every other quantum-vulnerable asset (NIST IR 8547: deprecated after 2030). The 40 tier ("disallowed after 2035 only") exists in the table but nothing maps to it: the final IR 8547 deprecates every such algorithm after 2030 as well.
+- **Shelf** comes from `--context`: at least 10 years 100, 3 to under 10 years 50, 1 to under 3 years 25, under 1 year 10. The blueprint gives more than 10, 3 to 10 and under 1; the 1-to-3-year band is our interpolation. With no context, or no matching entry and no default, the Shelf term is dropped and the other weights are divided by 0.80. A shelf life is never assumed, and each asset says whether it had one.
+
+`--context` is strict YAML (unknown fields are an error, exit 1):
+```yaml
+version: 1
+default: {shelf_life_years: 5}            # optional
+assets:
+  - match: {host: "*.example.com"}        # "*." covers exactly one label; or {path: "k8s/payments/**"}
+    shelf_life_years: 10
+    label: payments
+```
+The first matching entry in file order wins. Host patterns match endpoints, and findings tied to an endpoint by a high-confidence match; path patterns use `*`/`?` within a segment and `**` across segments, and may match any trailing part of the path.
+
+Interop rules are YAML files in `knowledge/interop_rules/`, embedded in the binary. Each has a severity, a matcher over signals qshift already produces (scan rule IDs with software, directive and value conditions, probe fields, P-256 flags), a failure mode, mitigations, at least one https source with its checked date, and `verified_by` (`harness`, `vendor` or `field`). The loader rejects unknown fields; a test rejects any rule without sources, without `verified_by`, with a duplicate id, or that cannot fire. The plan lists the rule IDs, titles, mitigations and sources of every rule that matched an asset. Limitation: a groups list that contains `DEFAULT` but is not flagged by the scanner (for example `DEFAULT:secp384r1`) produces no finding, so CVE-2026-2673 is reported only when the scanner already flagged the list.
+
 ## Limitations
 - Paths are verified against an embedded copy of the **Chrome Root Store** by default (`--trust-store chrome`; refresh with `make update-chrome-roots`). Use `--trust-store system` for the OS store, or `--roots bundle.pem` for private PKI. Chrome's per-anchor term limits are applied only with the Chrome store, as current Chrome (M153+) applies them. SCT signatures are not verified; the timestamp is used only to place the certificate against the limit.
 - Edge and Windows verdicts reuse the Chrome Root Store. Edge's own root store may differ, and Microsoft has not said whether Windows will also reject P-256 intermediates.

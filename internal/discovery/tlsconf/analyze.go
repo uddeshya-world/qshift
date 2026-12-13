@@ -50,6 +50,10 @@ type Info struct {
 	// (nginx http/server/location, Apache VirtualHost). Empty for IaC
 	// findings, whose block is Context.
 	BlockPath []int `json:"blockPath,omitempty"`
+	// Usage is the key usage of a classical KMS key (IAC-CLASSICAL-KEY on
+	// aws_kms_key): the literal key_usage, the documented default
+	// ENCRYPT_DECRYPT when unset, or "dynamic" when not a literal.
+	Usage string `json:"usage,omitempty"`
 }
 
 // Result is one directive-level finding. For TLSCONF-CERT-REF, RefRaw holds

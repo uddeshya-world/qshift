@@ -1,0 +1,20 @@
+id: INTEROP-KMS-PQ-KEY-SPECS
+title: AWS KMS offers post-quantum key specs for classical asymmetric keys
+severity: info
+applies_to:
+  - finding:
+      rule_ids: [IAC-CLASSICAL-KEY]
+      directive: [customer_master_key_spec]
+failure_mode: >-
+  The KMS key uses a classical asymmetric key spec. AWS KMS documents ML-DSA key
+  specs (ML_DSA_44, ML_DSA_65, ML_DSA_87) for SIGN_VERIFY keys and ML-KEM key
+  specs (ML_KEM_512, ML_KEM_768, ML_KEM_1024) for key establishment.
+mitigation:
+  - For a SIGN_VERIFY key, plan a move to ML_DSA_44, ML_DSA_65 or ML_DSA_87.
+  - For an ENCRYPT_DECRYPT or KEY_AGREEMENT key, plan a move to ML_KEM_512, ML_KEM_768 or ML_KEM_1024.
+sources:
+  - url: https://docs.aws.amazon.com/kms/latest/developerguide/symm-asymm-choose-key-spec.html
+    checked: "2026-12-13"
+  - url: https://raw.githubusercontent.com/hashicorp/terraform-provider-aws/main/website/docs/r/kms_key.html.markdown
+    checked: "2026-12-13"
+verified_by: vendor

@@ -21,6 +21,7 @@ import (
 	"github.com/uddeshya-world/qshift/internal/deadlines"
 	"github.com/uddeshya-world/qshift/internal/discovery/files"
 	"github.com/uddeshya-world/qshift/internal/discovery/probe"
+	"github.com/uddeshya-world/qshift/internal/planner"
 	"github.com/uddeshya-world/qshift/internal/report"
 	"github.com/uddeshya-world/qshift/internal/truststore"
 )
@@ -53,7 +54,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newProbeCmd(), newAudit2027Cmd(), newScanCmd(), newCorrelateCmd(), newVersionCmd())
+	root.AddCommand(newProbeCmd(), newAudit2027Cmd(), newScanCmd(), newCorrelateCmd(), newPlanCmd(), newVersionCmd())
 	return root
 }
 
@@ -426,6 +427,106 @@ Whether anything matched does not change the exit code.`,
 	cmd.Flags().StringVar(&scanPath, "scan", "", "scan report (qshift scan --json)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "write the correlation report as JSON on stdout instead of a table")
 	cmd.Flags().StringVar(&cbomPath, "cbom", "", "write a merged CycloneDX 1.7 CBOM here (- for stdout, which replaces the report)")
+	return cmd
+}
+
+func newPlanCmd() *cobra.Command {
+	var corrPath, probePath, scanPath, ctxPath, jsonPath, htmlPath string
+	cmd := &cobra.Command{
+		Use:   "plan (--correlate correlated.json | --probe probe.json --scan scan.json)",
+		Short: "Prioritise post-quantum migration work from correlated probe and scan results",
+		Long: `Scores every probed endpoint and every scanned finding that is quantum-vulnerable,
+matches sourced interop rules (knowledge/interop_rules, embedded in the binary),
+and groups the work into three tracks:
+
+  immediate  under the Chrome/Edge 2027-03-15 P-256 CA or Windows 2027-02-23 P-256 root cutoff
+  near-term  classical key exchange: hybrid TLS is missing (no TLS 1.3, pinned groups, no -PQ- policy)
+  long-term  classical signatures and CAs, and dormant assets
+
+Input is either the JSON from "qshift correlate --json" (--correlate), or a probe
+report and a scan report (--probe and --scan), which are correlated first.
+
+Score = 0.35*QV + 0.25*Reach + 0.20*Shelf + 0.20*Deadline, 0-100. QV is an
+ordered tier: 100 for classical key exchange/KEM, 60 for classical signatures
+and CAs. Reach is 100 for REACHABLE_PRODUCTION, 75 REACHABLE_STATIC, 10 UNKNOWN
+or DORMANT_LIBRARY. Deadline is 100 under the P-256 cutoffs, else 70 for
+anything quantum-vulnerable (NIST IR 8547: deprecated after 2030). Shelf comes
+from --context; without a shelf life for an asset the Shelf term is dropped and
+the other weights renormalized, never assumed.
+
+--context takes a strict YAML file:
+
+  version: 1
+  default: {shelf_life_years: 5}            # optional
+  assets:
+    - match: {host: "*.example.com"}        # "*." covers one label; or
+      shelf_life_years: 10                  # match: {path: "k8s/payments/**"}
+      label: payments                       # first matching entry wins
+
+Output is a table on stdout by default; --json and --html write files (use - for
+stdout JSON). Output is deterministic and carries no timestamp of its own.
+
+Exit codes: 0 done, 1 an input is missing or invalid. Nothing here is a gate.`,
+		Example: `  qshift plan --correlate correlated.json
+  qshift plan --probe probe.json --scan scan.json --context business_context.yaml --json plan.json --html plan.html`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			var rep correlate.Report
+			switch {
+			case corrPath != "" && (probePath != "" || scanPath != ""):
+				return errors.New("use either --correlate or --probe with --scan, not both")
+			case corrPath != "":
+				var err error
+				if rep, err = correlate.LoadReport(corrPath); err != nil {
+					return err
+				}
+			case probePath != "" && scanPath != "":
+				pr, err := correlate.LoadProbe(probePath)
+				if err != nil {
+					return err
+				}
+				sr, err := correlate.LoadScan(scanPath)
+				if err != nil {
+					return err
+				}
+				rep = correlate.Correlate(pr, sr)
+			default:
+				return errors.New("give --correlate, or both --probe and --scan")
+			}
+			var bc *planner.Context
+			if ctxPath != "" {
+				var err error
+				if bc, err = planner.LoadContext(ctxPath); err != nil {
+					return err
+				}
+			}
+			eng, err := planner.EmbeddedEngine()
+			if err != nil {
+				return err
+			}
+			plan := planner.Build(rep, planner.Options{Version: version, Context: bc, Engine: eng})
+			if jsonPath != "-" {
+				if err := plan.WriteText(cmd.OutOrStdout()); err != nil {
+					return err
+				}
+			}
+			if jsonPath != "" {
+				if err := writeTo(jsonPath, cmd.OutOrStdout(), plan.WriteJSON); err != nil {
+					return err
+				}
+			}
+			if htmlPath != "" {
+				return writeTo(htmlPath, cmd.OutOrStdout(), plan.WriteHTML)
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&corrPath, "correlate", "", "correlation report (qshift correlate --json)")
+	cmd.Flags().StringVar(&probePath, "probe", "", "probe report, with --scan")
+	cmd.Flags().StringVar(&scanPath, "scan", "", "scan report, with --probe")
+	cmd.Flags().StringVar(&ctxPath, "context", "", "business context YAML giving shelf lives")
+	cmd.Flags().StringVar(&jsonPath, "json", "", "write the plan as JSON here (- for stdout, which replaces the table)")
+	cmd.Flags().StringVar(&htmlPath, "html", "", "write a self-contained HTML plan here")
 	return cmd
 }
 

@@ -1,0 +1,20 @@
+id: INTEROP-APACHE-PINNED-GROUPS
+title: Apache httpd pins key-exchange groups without a hybrid ML-KEM group
+severity: medium
+applies_to:
+  - finding:
+      rule_ids: [TLSCONF-GROUPS-NO-HYBRID]
+      software: [apache]
+failure_mode: >-
+  mod_ssl passes SSLOpenSSLConfCmd Groups (or Curves) to OpenSSL as an explicit
+  list. An explicit list replaces the library default, so a list without a
+  ML-KEM group means hybrid key exchange is never offered. qshift cannot see
+  which OpenSSL version httpd is linked against.
+mitigation:
+  - Remove the SSLOpenSSLConfCmd Groups setting so the OpenSSL default applies, or add X25519MLKEM768 to it.
+sources:
+  - url: https://httpd.apache.org/docs/2.4/mod/mod_ssl.html
+    checked: "2026-12-12"
+  - url: https://raw.githubusercontent.com/openssl/openssl/openssl-3.5/doc/man3/SSL_CTX_set1_curves.pod
+    checked: "2026-12-13"
+verified_by: vendor

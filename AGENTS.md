@@ -36,3 +36,5 @@ A change is done when `make test lint` passes and new behaviour has a test. Do n
 - External cutoffs live in `internal/deadlines` with a primary-source URL and checked date. Add new ones there; never hardcode a date elsewhere.
   - Chrome and Edge: P-256 CA keys anywhere in the chain, 2027-03-15.
   - Windows: P-256 **root** certificates, 2027-02-23 (intermediates not addressed by Microsoft).
+  - NIST IR 8547 (final): quantum-vulnerable public-key algorithms deprecated after 2030, disallowed after 2035; US federal (EO 14412 / OMB M-26-15) key establishment 2030-12-31, signatures 2031-12-31, TLS 1.3 by 2030-01-02. CNSA 2.0 dates are not shipped: the NSA PDFs could not be read, so they have no primary source.
+- Interop rules live in `knowledge/interop_rules/*.yaml` (embedded via `knowledge/`), one rule per file. The schema and strict loader are in `internal/planner/rules.go`; `TestEmbeddedRulesAreValid` and `TestRuleSchemaRejects` fail any rule without `sources` (https url + checked date), `verified_by`, a matcher that can fire, or with an unknown field or duplicate id.

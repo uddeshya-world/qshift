@@ -1,0 +1,20 @@
+id: INTEROP-GCP-PQ-DEFERRED
+title: GCP SSL policy post_quantum_key_exchange = DEFERRED withholds X25519MLKEM768
+severity: medium
+applies_to:
+  - finding:
+      rule_ids: [TLSCONF-GROUPS-NO-HYBRID]
+      directive: [post_quantum_key_exchange]
+      value: [DEFERRED]
+failure_mode: >-
+  With post_quantum_key_exchange set to DEFERRED the SSL policy disallows
+  X25519MLKEM768 until October 2027; DEFAULT and ENABLED allow it. Load
+  balancers using this policy negotiate classical key exchange until then.
+mitigation:
+  - Set post_quantum_key_exchange to DEFAULT or ENABLED.
+sources:
+  - url: https://docs.cloud.google.com/load-balancing/docs/ssl-policies-concepts
+    checked: "2026-12-13"
+  - url: https://raw.githubusercontent.com/hashicorp/terraform-provider-google/main/website/docs/r/compute_ssl_policy.html.markdown
+    checked: "2026-12-13"
+verified_by: vendor

@@ -1,0 +1,28 @@
+id: INTEROP-INGRESS-NGINX-CURVES
+title: ingress-nginx ConfigMap sets TLS protocols or curves, and the project is retiring
+severity: medium
+applies_to:
+  - finding:
+      rule_ids: [TLSCONF-GROUPS-NO-HYBRID]
+      software: [kubernetes]
+      directive: [ssl-ecdh-curve]
+  - finding:
+      rule_ids: [TLSCONF-TLS13-DISABLED]
+      software: [kubernetes]
+      directive: [ssl-protocols]
+failure_mode: >-
+  The ingress-nginx ConfigMap keys ssl-protocols and ssl-ecdh-curve are passed
+  to nginx; a protocol list without TLS 1.3, or a pinned curves list without a
+  hybrid ML-KEM group, prevents hybrid key exchange. Separately, the Kubernetes
+  project announced on 2025-11-11 that "In March 2026, Ingress NGINX maintenance
+  will be halted", so a fix here is a stopgap on a controller that is being
+  retired.
+mitigation:
+  - Remove the ssl-ecdh-curve key, or add X25519MLKEM768 to it; include TLSv1.3 in ssl-protocols.
+  - Plan the move to a maintained ingress controller.
+sources:
+  - url: https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/
+    checked: "2026-12-13"
+  - url: https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/
+    checked: "2026-12-13"
+verified_by: vendor

@@ -1,0 +1,21 @@
+id: INTEROP-CHROME-P256-CA-2027
+title: Chrome and Edge distrust ECDSA P-256 CA keys on 2027-03-15
+severity: high
+applies_to:
+  - endpoint:
+      mar2027: [FAIL, WARN]
+  - cert:
+      p256_ca: true
+failure_mode: >-
+  From 2027-03-15 Chrome (from version 164) and Microsoft Edge stop trusting TLS
+  server certificates whose chain to a root contains any CA certificate (root,
+  intermediate or cross-certificate) with an ECDSA P-256 key. Subscriber (leaf)
+  keys are not affected. Clients of an affected endpoint get a certificate error.
+mitigation:
+  - Renew from a CA chain with no P-256 CA key before 2027-03-15; a renewal issued by the same P-256 CA with the current lifetime still fails.
+sources:
+  - url: https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o
+    checked: "2026-12-10"
+  - url: https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md
+    checked: "2026-12-11"
+verified_by: vendor

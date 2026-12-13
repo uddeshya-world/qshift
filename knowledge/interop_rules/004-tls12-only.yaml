@@ -1,0 +1,16 @@
+id: INTEROP-TLS12-ONLY
+title: The endpoint negotiates TLS 1.2 or older, so hybrid key exchange cannot happen
+severity: high
+applies_to:
+  - endpoint:
+      tls_version_below: "1.3"
+failure_mode: >-
+  AWS documents that hybrid post-quantum key exchange is available on TLS 1.3
+  connections only. A modern client offering hybrid groups still ends up with
+  classical key exchange when the endpoint negotiates a version below TLS 1.3.
+mitigation:
+  - Enable TLS 1.3 on the terminating server or load balancer.
+sources:
+  - url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html
+    checked: "2026-12-13"
+verified_by: vendor

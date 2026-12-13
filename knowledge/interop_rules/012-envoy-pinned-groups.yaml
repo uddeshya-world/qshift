@@ -1,0 +1,17 @@
+id: INTEROP-ENVOY-PINNED-GROUPS
+title: Envoy ecdh_curves replaces the default list, which includes X25519MLKEM768
+severity: medium
+applies_to:
+  - finding:
+      rule_ids: [TLSCONF-GROUPS-NO-HYBRID]
+      software: [envoy]
+failure_mode: >-
+  Setting ecdh_curves in Envoy's TlsParameters replaces the default list. Per
+  the 1.41-dev documentation that default includes X25519MLKEM768, so a list
+  without a hybrid ML-KEM group removes hybrid key exchange.
+mitigation:
+  - Remove ecdh_curves so the default applies, or add X25519MLKEM768 to the list.
+sources:
+  - url: https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/transport_sockets/tls/v3/common.proto
+    checked: "2026-12-12"
+verified_by: vendor

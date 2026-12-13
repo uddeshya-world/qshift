@@ -54,15 +54,36 @@ const (
 
 var matchRank = map[string]int{MatchCertSHA256: 0, MatchSPKI: 1, MatchConfigCert: 2, MatchHostname: 3}
 
+// Detail carries what a consumer (qshift plan) needs to score and explain a
+// scan finding without reading the scan report again. All fields are copied
+// from the scan finding.
+type Detail struct {
+	Software          string `json:"software,omitempty"`  // tls-config findings: nginx, apache, envoy, terraform, kubernetes
+	Context           string `json:"context,omitempty"`   // tls-config findings: server|proxy|unknown, or the IaC object
+	Directive         string `json:"directive,omitempty"` // tls-config findings
+	Value             string `json:"value,omitempty"`
+	Usage             string `json:"usage,omitempty"` // classical KMS key usage
+	QuantumVulnerable bool   `json:"quantumVulnerable,omitempty"`
+	P256CA            bool   `json:"p256CA,omitempty"`
+	P256Root          bool   `json:"p256Root,omitempty"`
+}
+
+func detailOf(f files.Finding) Detail {
+	d := Detail{QuantumVulnerable: f.QuantumVulnerable, P256CA: f.P256CA, P256Root: f.P256Root}
+	if f.Config != nil {
+		d.Software, d.Context, d.Directive, d.Value, d.Usage = f.Config.Software, f.Config.Context, f.Config.Directive, f.Config.Value, f.Config.Usage
+	}
+	return d
+}
+
 // Correlation links one endpoint to one scan finding (or hostname declaration).
 type Correlation struct {
-	Path         string                    `json:"path"`
-	Line         int                       `json:"line"`
-	Kind         string                    `json:"kind"`
-	Algorithm    string                    `json:"algorithm,omitempty"`
-	Rules        []string                  `json:"rules,omitempty"`
-	Directive    string                    `json:"directive,omitempty"`
-	Value        string                    `json:"value,omitempty"`
+	Path      string   `json:"path"`
+	Line      int      `json:"line"`
+	Kind      string   `json:"kind"`
+	Algorithm string   `json:"algorithm,omitempty"`
+	Rules     []string `json:"rules,omitempty"`
+	Detail
 	Match        string                    `json:"match"` // strongest match type
 	AlsoMatched  []string                  `json:"alsoMatched,omitempty"`
 	Confidence   string                    `json:"confidence"`
@@ -79,22 +100,29 @@ type Correlation struct {
 
 // Endpoint is one probed target with everything correlated to it.
 type Endpoint struct {
-	Target          string        `json:"target"`
-	Host            string        `json:"host"`
-	Port            string        `json:"port"`
-	Error           string        `json:"error,omitempty"`
-	Mar2027         string        `json:"mar2027,omitempty"`
-	HybridSupported *bool         `json:"hybridSupported,omitempty"`
-	Correlations    []Correlation `json:"correlations"`
+	Target          string `json:"target"`
+	Host            string `json:"host"`
+	Port            string `json:"port"`
+	Error           string `json:"error,omitempty"`
+	Mar2027         string `json:"mar2027,omitempty"`
+	HybridSupported *bool  `json:"hybridSupported,omitempty"`
+	// Probe facts the planner scores and matches interop rules on.
+	TLSVersion             string        `json:"tlsVersion,omitempty"`
+	HelloRetryRequest      *bool         `json:"helloRetryRequest,omitempty"`
+	PQHelloBreaks          *bool         `json:"pqHelloBreaksHandshake,omitempty"`
+	RootP256               bool          `json:"rootP256,omitempty"`
+	ChainQuantumVulnerable bool          `json:"chainQuantumVulnerable,omitempty"`
+	Correlations           []Correlation `json:"correlations"`
 }
 
 // Asset is a scan finding no endpoint matched. Its reachability is UNKNOWN.
 type Asset struct {
-	Path         string                    `json:"path"`
-	Line         int                       `json:"line"`
-	Kind         string                    `json:"kind"`
-	Algorithm    string                    `json:"algorithm,omitempty"`
-	Rules        []string                  `json:"rules,omitempty"`
+	Path      string   `json:"path"`
+	Line      int      `json:"line"`
+	Kind      string   `json:"kind"`
+	Algorithm string   `json:"algorithm,omitempty"`
+	Rules     []string `json:"rules,omitempty"`
+	Detail
 	Reachability reachability.Reachability `json:"reachability"`
 }
 
@@ -178,11 +206,10 @@ func buildIndex(sr files.Report) *index {
 }
 
 func newCorrelation(f files.Finding) *Correlation {
-	c := &Correlation{Path: f.Path, Line: f.Line, Kind: f.Kind, Algorithm: f.Algorithm,
+	c := &Correlation{Path: f.Path, Line: f.Line, Kind: f.Kind, Algorithm: f.Algorithm, Detail: detailOf(f),
 		matches: map[string]bool{}, notes: map[string]bool{}, via: map[string]bool{}}
 	if f.Config != nil {
 		c.Rules = []string{f.Config.RuleID}
-		c.Directive, c.Value = f.Config.Directive, f.Config.Value
 	}
 	return c
 }
@@ -264,8 +291,23 @@ func Correlate(pr probe.Report, sr files.Report) Report {
 			ep.Mar2027 = string(r.Mar2027.Status)
 		}
 		if r.PQC != nil {
-			h := r.PQC.HybridSupported
-			ep.HybridSupported = &h
+			h, b := r.PQC.HybridSupported, r.PQC.PQHelloBreaks
+			ep.HybridSupported, ep.PQHelloBreaks = &h, &b
+		}
+		if r.TLS != nil {
+			ep.TLSVersion = strings.TrimPrefix(r.TLS.Version, "TLS ")
+			hrr := r.TLS.HelloRetryRequest
+			ep.HelloRetryRequest = &hrr
+		}
+		if r.Mar2027 != nil {
+			ep.RootP256 = r.Mar2027.RootP256
+		}
+		if r.Chain != nil {
+			for _, c := range r.Chain.Served {
+				if c.QuantumVulnerable {
+					ep.ChainQuantumVulnerable = true
+				}
+			}
 		}
 		ix.matchWire(r, st)
 		ix.matchConfigCert(r, st)
@@ -322,7 +364,7 @@ func Correlate(pr probe.Report, sr files.Report) Report {
 		default:
 			s.FindingsUnmatched++
 			s.FindingsByReachability[string(reachability.Unknown)]++
-			a := Asset{Path: f.Path, Line: f.Line, Kind: f.Kind, Algorithm: f.Algorithm, Reachability: reachability.Unknown}
+			a := Asset{Path: f.Path, Line: f.Line, Kind: f.Kind, Algorithm: f.Algorithm, Detail: detailOf(f), Reachability: reachability.Unknown}
 			if f.Config != nil {
 				a.Rules = []string{f.Config.RuleID}
 			}

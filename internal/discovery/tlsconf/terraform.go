@@ -220,7 +220,15 @@ func tfKMS(t tfBlock, ctx string) []Result {
 		return nil
 	}
 	alt := "ML-DSA (ML_DSA_44/65/87) for SIGN_VERIFY keys, ML-KEM (ML_KEM_512/768/1024) for ENCRYPT_DECRYPT or KEY_AGREEMENT keys"
-	if u := t.lit("key_usage"); u.ok {
+	u := t.lit("key_usage")
+	usage := "ENCRYPT_DECRYPT" // documented default when key_usage is unset
+	switch {
+	case u.ok:
+		usage = u.s
+	case u.present:
+		usage = "dynamic"
+	}
+	if u.ok {
 		switch u.s {
 		case "SIGN_VERIFY":
 			alt = "AWS KMS offers ML-DSA (ML_DSA_44, ML_DSA_65, ML_DSA_87) for sign/verify"
@@ -228,8 +236,10 @@ func tfKMS(t tfBlock, ctx string) []Result {
 			alt = "AWS KMS offers ML-KEM (ML_KEM_512, ML_KEM_768, ML_KEM_1024)"
 		}
 	}
-	return []Result{iacResult(RuleClassicalKey, Terraform, "customer_master_key_spec", spec.s, ctx, "", spec.line,
-		[]string{ScopeKMSKeySpec, ScopeTFKMSKey}, "classical asymmetric KMS key; PQ alternative: "+alt)}
+	res := iacResult(RuleClassicalKey, Terraform, "customer_master_key_spec", spec.s, ctx, "", spec.line,
+		[]string{ScopeKMSKeySpec, ScopeTFKMSKey}, "classical asymmetric KMS key; PQ alternative: "+alt)
+	res.Info.Usage = usage
+	return []Result{res}
 }
 
 var acmAlgorithms = map[string]bool{

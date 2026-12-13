@@ -1,0 +1,20 @@
+id: INTEROP-AZURE-APPGW-POLICY
+title: Azure Application Gateway predefined policy without TLS 1.3
+severity: high
+applies_to:
+  - finding:
+      rule_ids: [TLSCONF-TLS13-DISABLED]
+      directive: [ssl_policy.policy_name]
+      value: [AppGwSslPolicy20150501, AppGwSslPolicy20170401, AppGwSslPolicy20170401S]
+failure_mode: >-
+  The predefined policies AppGwSslPolicy20150501, AppGwSslPolicy20170401 and
+  AppGwSslPolicy20170401S do not support TLS 1.3, so the hybrid key-exchange
+  groups, which are defined for TLS 1.3, cannot be negotiated. The TLS 1.3
+  policies, AppGwSslPolicy20220101 and AppGwSslPolicy20220101S, are available on
+  the V2 SKU only.
+mitigation:
+  - Move to AppGwSslPolicy20220101 or AppGwSslPolicy20220101S, which requires a V2 SKU gateway.
+sources:
+  - url: https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-ssl-policy-overview
+    checked: "2026-12-13"
+verified_by: vendor

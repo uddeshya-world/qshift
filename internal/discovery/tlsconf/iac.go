@@ -158,3 +158,7 @@ func classifyAzure(name, directive, context string, line int) []Result {
 }
 
 func resourceCtx(typ, name string) string { return fmt.Sprintf("resource.%s.%s", typ, name) }
+
+// PQVariant returns the "-PQ-" twin of an ELB security policy where the AWS
+// documentation table lists one, else "".
+func PQVariant(policy string) string { return elbPolicies[policy].pqVariant }

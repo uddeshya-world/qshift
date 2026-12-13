@@ -1,0 +1,21 @@
+id: INTEROP-US-FEDERAL-TLS13-2030
+title: US federal agencies must support TLS 1.3 by 2030-01-02
+severity: medium
+applies_to:
+  - finding:
+      rule_ids: [TLSCONF-TLS13-DISABLED]
+  - endpoint:
+      tls_version_below: "1.3"
+failure_mode: >-
+  NIST IR 8547 (final) states that federal agencies must support TLS 1.3 by
+  2030-01-02 (EO 14306 / OMB M-26-15). This applies to US federal systems only.
+  An endpoint or configuration that cannot negotiate TLS 1.3 will not meet it,
+  and TLS 1.3 is also the precondition for hybrid post-quantum key exchange.
+mitigation:
+  - Enable TLS 1.3 on the endpoint or in the configuration.
+sources:
+  - url: https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf
+    checked: "2026-12-13"
+  - url: https://csrc.nist.gov/pubs/ir/8547/final
+    checked: "2026-12-13"
+verified_by: vendor

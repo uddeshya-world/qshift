@@ -1,0 +1,21 @@
+id: INTEROP-OPENSSL-GROUPS-DEFAULT
+title: A pinned groups list replaces the OpenSSL default, which selects X25519MLKEM768
+severity: medium
+applies_to:
+  - finding:
+      rule_ids: [TLSCONF-GROUPS-NO-HYBRID]
+      software: [nginx, apache]
+failure_mode: >-
+  The OpenSSL 3.5 manual says the DEFAULT list selects X25519MLKEM768 as one of
+  the predicted keyshares, and that an explicit list replaces it. The repository's
+  `make interop` run against OpenSSL 3.5.10 confirmed that the defaults enable
+  only X25519MLKEM768 and that SecP256r1MLKEM768 and SecP384r1MLKEM1024 need an
+  explicit -groups list. A server that pins groups without a hybrid ML-KEM group
+  therefore never negotiates hybrid key exchange, even on OpenSSL 3.5 or later.
+mitigation:
+  - Remove the pinned groups list so the library default applies, or include X25519MLKEM768 in it.
+  - SecP256r1MLKEM768 and SecP384r1MLKEM1024 are not enabled by default; add them to the list explicitly if wanted.
+sources:
+  - url: https://raw.githubusercontent.com/openssl/openssl/openssl-3.5/doc/man3/SSL_CTX_set1_curves.pod
+    checked: "2026-12-13"
+verified_by: harness
