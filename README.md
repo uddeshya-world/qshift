@@ -9,8 +9,9 @@ Post-quantum migration CLI. The current release covers live TLS endpoints:
 
 ## Install
 ```sh
-brew install uddeshya-world/tap/qshift          # after the first release
+brew install --cask uddeshya-world/tap/qshift
 docker run --rm ghcr.io/uddeshya-world/qshift audit-2027 -o - example.com > scorecard.html
+go install github.com/uddeshya-world/qshift/cmd/qshift@latest
 make build                                      # from source → bin/qshift (static, CGO-free; Go ≥ 1.26)
 ```
 Release binaries for macOS, Linux and Windows (amd64/arm64) ship with cosign-signed checksums, SBOMs and build provenance.
