@@ -291,8 +291,17 @@ certificates (Chrome/Edge distrust 2027-03-15). Key bytes and passphrases are
 never printed. Symlinks are not followed; .git, node_modules, vendor, dist and
 bin are skipped, as are files over 10 MiB (counted as skipped).
 
+It also reads web-server TLS configuration (*.conf, extensionless files under
+sites-available, sites-enabled, conf.d, conf-enabled, and Envoy *.json) and
+reports, with file:line, nginx, Apache and Envoy settings that disable TLS 1.3
+or pin the key-exchange groups without a hybrid ML-KEM group. Severities:
+high, medium, low, info. The analysis is static and per directive: includes are
+not followed and inheritance between configuration levels is not resolved.
+Envoy YAML is not covered; only JSON.
+
 Exit codes (same convention as probe): 0 nothing to act on, 1 a path could not
-be read (runtime error), 2 at least one P-256 CA certificate was found.`,
+be read (runtime error), 2 at least one P-256 CA certificate was found. TLS
+configuration findings do not change the exit code.`,
 		Example: `  qshift scan
   qshift scan ./deploy /etc/ssl --json
   qshift scan . --cbom cbom.json`,

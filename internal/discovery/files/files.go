@@ -19,6 +19,7 @@ import (
 	"unicode"
 
 	"github.com/uddeshya-world/qshift/internal/discovery/probe"
+	"github.com/uddeshya-world/qshift/internal/discovery/tlsconf"
 )
 
 const (
@@ -35,6 +36,7 @@ const (
 	KindPublicKey   = "public-key"
 	KindKeystore    = "keystore"
 	KindPEMUnknown  = "pem-unknown"
+	KindTLSConfig   = "tls-config"
 )
 
 // Container formats.
@@ -66,7 +68,7 @@ type Finding struct {
 	Kind              string          `json:"kind"`
 	Format            string          `json:"format"`
 	PEMType           string          `json:"pemType,omitempty"`
-	Algorithm         string          `json:"algorithm"`
+	Algorithm         string          `json:"algorithm,omitempty"`
 	KeyBits           int             `json:"keyBits,omitempty"`
 	Curve             string          `json:"curve,omitempty"`
 	Encrypted         bool            `json:"encrypted"`
@@ -77,6 +79,7 @@ type Finding struct {
 	P256CA            bool            `json:"p256CA"`
 	P256Root          bool            `json:"p256Root,omitempty"` // self-signed P-256 CA
 	Notes             []string        `json:"notes,omitempty"`
+	Config            *tlsconf.Info   `json:"config,omitempty"` // kind tls-config only
 }
 
 // Skip records a path that was not inspected and why.
@@ -93,6 +96,7 @@ type Summary struct {
 	ByKind            map[string]int `json:"byKind"`
 	QuantumVulnerable int            `json:"quantumVulnerable"`
 	P256CA            int            `json:"p256CA"`
+	ByRule            map[string]int `json:"byRule"` // tls-config findings per rule ID
 	Skipped           int            `json:"skipped"`
 	SkippedByReason   map[string]int `json:"skippedByReason"`
 	Unreadable        int            `json:"unreadable"`
@@ -113,6 +117,7 @@ type Report struct {
 func Scan(ctx context.Context, version string, roots []string) (Report, error) {
 	rep := Report{Tool: "qshift scan", Version: version, Paths: append([]string{}, roots...), Findings: []Finding{}, Skipped: []Skip{}}
 	seen := map[string]bool{}
+	var configs []configFile
 	for _, root := range roots {
 		root = filepath.Clean(root)
 		if _, err := os.Lstat(root); err != nil {
@@ -163,12 +168,16 @@ func Scan(ctx context.Context, version string, roots []string) (Report, error) {
 			}
 			rep.Summary.FilesScanned++
 			rep.Findings = append(rep.Findings, Inspect(filepath.ToSlash(p), data)...)
+			if sw := configSoftware(p); sw != "" {
+				configs = append(configs, configFile{path: p, kind: sw})
+			}
 			return nil
 		})
 		if err != nil {
 			return rep, err
 		}
 	}
+	rep.analyzeConfigs(configs)
 	rep.finish()
 	return rep, nil
 }
@@ -187,7 +196,13 @@ func (r *Report) finish() {
 		if a.Path != b.Path {
 			return a.Path < b.Path
 		}
-		return a.Offset < b.Offset
+		if a.Offset != b.Offset {
+			return a.Offset < b.Offset
+		}
+		if a.Line != b.Line {
+			return a.Line < b.Line
+		}
+		return configRule(a) < configRule(b)
 	})
 	sort.SliceStable(r.Skipped, func(i, j int) bool {
 		if r.Skipped[i].Path != r.Skipped[j].Path {
@@ -198,9 +213,13 @@ func (r *Report) finish() {
 	s := &r.Summary
 	s.Findings = len(r.Findings)
 	s.ByKind = map[string]int{}
+	s.ByRule = map[string]int{}
 	s.SkippedByReason = map[string]int{}
 	for _, f := range r.Findings {
 		s.ByKind[f.Kind]++
+		if f.Config != nil {
+			s.ByRule[f.Config.RuleID]++
+		}
 		if f.QuantumVulnerable {
 			s.QuantumVulnerable++
 		}
@@ -254,6 +273,11 @@ func (r Report) WriteText(w io.Writer) error {
 				loc = fmt.Sprintf("%s:%d", loc, f.Line)
 			}
 			var flags []string
+			if c := f.Config; c != nil {
+				// Config fields come from untrusted files; they were sanitized when built.
+				fmt.Fprintf(tw, "%s\t%s\t%s\t-\t-\t-\t%s %s %s=%s\n", loc, f.Kind, f.Format, c.RuleID, c.Severity, c.Directive, c.Value)
+				continue
+			}
 			if f.P256CA {
 				flags = append(flags, "P256-CA")
 			}
@@ -279,6 +303,14 @@ func (r Report) WriteText(w io.Writer) error {
 	}
 	fmt.Fprintf(w, "quantum-vulnerable: %d\n", s.QuantumVulnerable)
 	fmt.Fprintf(w, "P-256 CA certificates: %d\n", s.P256CA)
+	rules := make([]string, 0, len(s.ByRule))
+	for k := range s.ByRule {
+		rules = append(rules, k)
+	}
+	sort.Strings(rules)
+	for _, k := range rules {
+		fmt.Fprintf(w, "  config %-26s %d\n", k, s.ByRule[k])
+	}
 	fmt.Fprintf(w, "skipped: %d", s.Skipped)
 	reasons := make([]string, 0, len(s.SkippedByReason))
 	for k := range s.SkippedByReason {

@@ -58,7 +58,18 @@ qshift scan [path ...] [--json] [--cbom cbom.json]   # default path: .
 ```
 Identifies certificates, private and public keys (PEM, DER, OpenSSH) and keystores by content, not file name, and reports algorithm, key size, encryption, quantum vulnerability and ECDSA P-256 CA certificates (Chrome/Edge 2027-03-15; self-signed P-256 roots also Windows 2027-02-23). Key bytes are never printed. PKCS#12, JKS and JCEKS files are listed but not opened (parsing them needs a dependency). Symlinks are not followed, `.git`, `node_modules`, `vendor`, `dist` and `bin` are skipped, and files over 10 MiB are counted as skipped. `--cbom` emits certificates and keys with `evidence.occurrences[].location`; keystores are left out.
 
-Exit codes: `0` nothing to act on, `1` a path could not be read, `2` a P-256 CA certificate was found.
+Exit codes: `0` nothing to act on, `1` a path could not be read, `2` a P-256 CA certificate was found. TLS configuration findings do not change the exit code.
+
+`scan` also reads web-server TLS configuration (`*.conf`, extensionless files under `sites-available`, `sites-enabled`, `conf.d` and `conf-enabled`, and Envoy `*.json`) and reports, with `file:line`, settings that block or weaken hybrid post-quantum key exchange. Each finding carries a rule ID, a severity (`high`: hybrid key exchange impossible; `medium`: hybrid overridden away from the default; `low`: classical weakness; `info`: inventory) and the vendor documentation URL it rests on.
+
+| Rule | Check |
+|---|---|
+| `TLSCONF-TLS13-DISABLED` (high) | nginx `ssl_protocols` / `proxy_ssl_protocols`, Apache `SSLProtocol` / `SSLProxyProtocol` (effective set from `all`, `+X`, `-X`), Envoy `tls_maximum_protocol_version` below TLS 1.3. The hybrid groups are defined for TLS 1.3. |
+| `TLSCONF-LEGACY-PROTOCOL` (low) | SSLv2, SSLv3, TLS 1.0 or TLS 1.1 enabled in the same directives. |
+| `TLSCONF-GROUPS-NO-HYBRID` (medium) | A pinned group list with no ML-KEM group, or one that removes it: nginx `ssl_ecdh_curve`, `ssl_conf_command` / `proxy_ssl_conf_command` `Groups`/`Curves`, Apache `SSLOpenSSLConfCmd Groups`/`Curves`, Envoy `ecdh_curves`. `auto` and `DEFAULT` are not pinned. Worded conditionally: the scanner cannot know the linked OpenSSL version. |
+| `TLSCONF-CERT-REF` (info) | Certificate files named by `ssl_certificate`, `proxy_ssl_certificate`, `SSLCertificateFile`, `SSLCertificateChainFile` and Envoy `certificate_chain.filename`, linked to the certificate findings of the same scan (SHA-256, algorithm, `p256CA`) when the file is among the scan roots. |
+
+Limits: analysis is static and per directive. `include` is not followed and inheritance between `http`/`server`/`location` is not resolved, so a finding describes one directive, not the effective configuration. Envoy **YAML is not covered** (it needs a YAML dependency); only JSON configs are read. The CBOM omits configuration findings: CycloneDX 1.7 has no exact place for a configured, unobserved protocol or group list.
 
 ## Limitations
 - Paths are verified against an embedded copy of the **Chrome Root Store** by default (`--trust-store chrome`; refresh with `make update-chrome-roots`). Use `--trust-store system` for the OS store, or `--roots bundle.pem` for private PKI. Chrome's per-anchor term limits are applied only with the Chrome store, as current Chrome (M153+) applies them. SCT signatures are not verified; the timestamp is used only to place the certificate against the limit.
