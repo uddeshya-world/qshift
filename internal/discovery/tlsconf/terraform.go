@@ -114,6 +114,9 @@ func AnalyzeTerraform(path string, data []byte) Analysis {
 		case "aws_kms_key":
 			an.Results = append(an.Results, tfKMS(t, ctx)...)
 		case "aws_acm_certificate":
+			if h, ok := tfACMHosts(t, ctx, line); ok {
+				an.Hosts = append(an.Hosts, h)
+			}
 			an.Results = append(an.Results, tfACM(t, ctx, line)...)
 		case "tls_private_key":
 			an.Results = append(an.Results, tfTLSKey(t, ctx)...)
@@ -287,4 +290,25 @@ func tfTLSKey(t tfBlock, ctx string) []Result {
 	}
 	return []Result{iacResult(RuleClassicalKey, Terraform, "algorithm", value, ctx, "", alg.line, []string{ScopeTLSPrivateKey},
 		"classical key; the tls provider stores the private key unencrypted in Terraform state (per the provider docs)")}
+}
+
+// tfACMHosts reads domain_name and subject_alternative_names literals.
+func tfACMHosts(t tfBlock, ctx string, line int) (HostResult, bool) {
+	var names []string
+	if d := t.lit("domain_name"); d.ok {
+		if v, ok := NormalizeHost(d.s); ok {
+			names = append(names, v)
+		}
+	}
+	if vals, _, ok := t.strs("subject_alternative_names"); ok {
+		for _, s := range vals {
+			if v, ok := NormalizeHost(s); ok {
+				names = append(names, v)
+			}
+		}
+	}
+	if len(names) == 0 {
+		return HostResult{}, false
+	}
+	return HostResult{Binding: HostBinding{Software: Terraform, Source: HostsACM, Context: ctx, Names: uniqSorted(names)}, Line: line}, true
 }

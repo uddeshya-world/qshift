@@ -29,6 +29,9 @@ type Analysis struct {
 	// Unparsed is set when the file could not be parsed (Helm templates,
 	// syntax errors); it is counted, never an error.
 	Unparsed bool
+	// Hosts are the hostnames the file declares (nginx server_name, Apache
+	// ServerName/ServerAlias, Ingress hosts, ACM domains).
+	Hosts []HostResult
 }
 
 // iacResult builds a finding for an IaC setting. scopes[0] is the primary

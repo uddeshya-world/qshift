@@ -76,6 +76,7 @@ func (r *Report) analyzeConfigs(cfgs []configFile) {
 			continue
 		}
 		var results []tlsconf.Result
+		var hosts []tlsconf.HostResult
 		switch c.kind {
 		case tlsconf.Envoy:
 			results = tlsconf.AnalyzeEnvoy(data)
@@ -87,13 +88,19 @@ func (r *Report) analyzeConfigs(cfgs []configFile) {
 				an = tlsconf.AnalyzeYAML(data)
 			}
 			results = an.Results
+			hosts = an.Hosts
 			r.Summary.DynamicValues += an.Dynamic
 			if an.Unparsed {
 				r.Summary.UnparsedConfigs++
 			}
 			r.Findings = append(r.Findings, secretCerts(filepath.ToSlash(c.path), an.Secrets)...)
 		default:
-			results = append(tlsconf.AnalyzeNginx(data), tlsconf.AnalyzeApache(data)...)
+			ng, ap := tlsconf.AnalyzeNginxDoc(data), tlsconf.AnalyzeApacheDoc(data)
+			results = append(ng.Results, ap.Results...)
+			hosts = append(ng.Hosts, ap.Hosts...)
+		}
+		for _, h := range hosts {
+			r.Hostnames = append(r.Hostnames, HostEntry{Path: filepath.ToSlash(c.path), Line: h.Line, Binding: h.Binding, BlockPath: h.BlockPath})
 		}
 		for _, res := range results {
 			info := res.Info
@@ -155,6 +162,7 @@ func secretCerts(path string, secrets []tlsconf.SecretCert) []Finding {
 			}
 			f.Line, f.Offset = sc.Line, 0
 			f.Notes = append(f.Notes, "embedded in Secret "+tlsconf.Sanitize(where))
+			f.Secret = tlsconf.Sanitize(where)
 			out = append(out, f)
 		}
 	}

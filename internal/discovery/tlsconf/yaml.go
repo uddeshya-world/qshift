@@ -237,6 +237,9 @@ func analyzeKube(root *yaml.Node, an *Analysis) {
 			}
 		}
 	case kind == "Ingress":
+		if h, ok := kubeIngressHosts(root, ns, ctx); ok {
+			an.Hosts = append(an.Hosts, h)
+		}
 		_, ann := mpath(root, "metadata", "annotations")
 		if k, v := mget(ann, "nginx.ingress.kubernetes.io/proxy-ssl-protocols"); v != nil {
 			if s, ok := kubeLit(v, an); ok {

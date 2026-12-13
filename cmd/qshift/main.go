@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/uddeshya-world/qshift/internal/cbom"
+	"github.com/uddeshya-world/qshift/internal/correlate"
 	"github.com/uddeshya-world/qshift/internal/deadlines"
 	"github.com/uddeshya-world/qshift/internal/discovery/files"
 	"github.com/uddeshya-world/qshift/internal/discovery/probe"
@@ -52,7 +53,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newProbeCmd(), newAudit2027Cmd(), newScanCmd(), newVersionCmd())
+	root.AddCommand(newProbeCmd(), newAudit2027Cmd(), newScanCmd(), newCorrelateCmd(), newVersionCmd())
 	return root
 }
 
@@ -343,6 +344,88 @@ change the exit code.`,
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "write the report as JSON on stdout instead of a table")
 	cmd.Flags().StringVar(&cbomPath, "cbom", "", "also write a CycloneDX 1.7 CBOM here (- for stdout)")
+	return cmd
+}
+
+func newCorrelateCmd() *cobra.Command {
+	var (
+		probePath, scanPath, cbomPath string
+		asJSON                        bool
+	)
+	cmd := &cobra.Command{
+		Use:   "correlate --probe probe.json --scan scan.json",
+		Short: "Tie live endpoints to the certificates, keys and configuration that serve them",
+		Long: `Correlates the endpoints in a probe report (qshift probe -o FILE, or
+qshift audit-2027 --json FILE; both write the same document) with the assets in a
+scan report (qshift scan --json). Matches are exact and deterministic:
+
+  cert-sha256  high    a served certificate (leaf or any chain certificate) is a
+                       scanned certificate, on disk or in a Kubernetes TLS Secret
+  spki         high    a served certificate's public key is a scanned key file's,
+                       or a different scanned certificate's (a renewal)
+  config-cert  high    a server block loads the served certificate: nginx
+                       ssl_certificate / Apache SSLCertificateFile resolves to a
+                       scanned certificate the endpoint serves, or an Ingress's
+                       tls secretName Secret holds it; that block's settings
+                       become high. Dynamic or unresolved paths never qualify.
+  hostname     medium  the probed host equals a name declared in the scan:
+                       certificate DNS SANs, nginx server_name, Apache
+                       ServerName/ServerAlias, Kubernetes Ingress hosts, Terraform
+                       aws_acm_certificate names. A "*." wildcard covers exactly one
+                       label (RFC 6125), never the apex; IP targets never match.
+
+A hostname match also lists the TLS configuration findings in the same nginx
+server block, Apache VirtualHost, Ingress object or Terraform resource, and
+certificates in the Secret an Ingress names. Settings from an enclosing level of
+the same file are listed with an "outer-level" note.
+
+Reachability: a high match makes the scanned asset REACHABLE_PRODUCTION; every
+other scanned asset, including hostname-only matches, is UNKNOWN.
+
+--cbom writes one CycloneDX 1.7 CBOM merging the probe and scan components,
+with qshift:reachability and qshift:correlation properties on scan-derived
+components. TLS configuration findings are reported here but not in the CBOM.
+
+Exit codes: 0 done, 1 an input is unreadable or not a probe/scan report.
+Whether anything matched does not change the exit code.`,
+		Example: `  qshift probe -o probe.json example.com:443 && qshift scan ./deploy --json > scan.json
+  qshift correlate --probe probe.json --scan scan.json
+  qshift correlate --probe probe.json --scan scan.json --json --cbom cbom.json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if probePath == "" || scanPath == "" {
+				return errors.New("both --probe and --scan are required")
+			}
+			pr, err := correlate.LoadProbe(probePath)
+			if err != nil {
+				return err
+			}
+			sr, err := correlate.LoadScan(scanPath)
+			if err != nil {
+				return err
+			}
+			rep := correlate.Correlate(pr, sr)
+			if cbomPath != "-" {
+				if asJSON {
+					err = rep.WriteJSON(cmd.OutOrStdout())
+				} else {
+					err = rep.WriteText(cmd.OutOrStdout())
+				}
+				if err != nil {
+					return err
+				}
+			}
+			if cbomPath != "" {
+				doc := cbom.FromCorrelation(pr, sr, rep.Annotations())
+				return writeTo(cbomPath, cmd.OutOrStdout(), doc.WriteJSON)
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&probePath, "probe", "", "probe report (qshift probe -o FILE or audit-2027 --json FILE)")
+	cmd.Flags().StringVar(&scanPath, "scan", "", "scan report (qshift scan --json)")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "write the correlation report as JSON on stdout instead of a table")
+	cmd.Flags().StringVar(&cbomPath, "cbom", "", "write a merged CycloneDX 1.7 CBOM here (- for stdout, which replaces the report)")
 	return cmd
 }
 

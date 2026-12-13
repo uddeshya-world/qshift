@@ -88,6 +88,27 @@ Helm templates (`{{`) and files that fail to parse are skipped and counted as "u
 
 Limits: analysis is static and per setting. `include` is not followed, Terraform modules, variables and `for_each` are not evaluated, and inheritance between `http`/`server`/`location` is not resolved, so a finding describes one setting, not the effective configuration. YAML aliases are not followed, and documents deeper than 64 levels or with more than 100 aliases are skipped. `.tf.json` files are not read. The CBOM omits configuration and IaC findings (CycloneDX 1.7 has no exact place for a configured, unobserved protocol or group list) but includes certificates found in Kubernetes Secrets.
 
+## Correlate endpoints with the files that serve them
+```sh
+qshift probe -o probe.json example.com:443            # or: qshift audit-2027 --json probe.json ...
+qshift scan ./deploy /etc/nginx --json > scan.json
+qshift correlate --probe probe.json --scan scan.json [--json] [--cbom merged.json]
+```
+`probe` and `audit-2027` write the same `probe.Report`, so either feeds `correlate`. Each probed endpoint is matched to the scanned assets that explain it. Matching is exact; nothing is guessed.
+
+| Match | Confidence | Rule |
+|---|---|---|
+| `cert-sha256` | high | A served certificate (leaf or any chain certificate) has the SHA-256 of a scanned certificate, on disk or in a Kubernetes TLS Secret. |
+| `spki` | high | A served certificate's public key (SPKI SHA-256) is that of a scanned key file (private or public), or of a different scanned certificate (a renewal that kept its key). |
+| `config-cert` | high | A server block loads the served certificate: nginx `ssl_certificate` or Apache `SSLCertificateFile` resolves (through the scan's `TLSCONF-CERT-REF` link, relative paths against the config's directory) to a scanned certificate the endpoint serves, or an Ingress's `tls.secretName` Secret holds it. Every finding in that block or Ingress, and the cert-ref finding itself, becomes high. No hostname match needed. Dynamic (`$`) and unresolved paths, `proxy_ssl_certificate` and Envoy never qualify. |
+| `hostname` | medium | The probed host equals a hostname the scan found: certificate DNS SANs, nginx `server_name` (not `_`, regex or `$` names), Apache `ServerName` / `ServerAlias`, Ingress `rules[].host` and `tls[].hosts`, Terraform `aws_acm_certificate` `domain_name` and `subject_alternative_names` (literals only). Case-insensitive, trailing dot ignored. A `*.` wildcard covers exactly one leftmost label (RFC 6125 6.4.3): not two labels, not the apex. IP targets never match by name. |
+
+A hostname match also lists the TLS configuration findings in the same nginx `server` block, Apache `VirtualHost`, Ingress object or Terraform resource (for example `api.example.com:443` to `k8s/ingress.yaml:7`, `ELBSecurityPolicy-2016-08`). Settings from an enclosing level of the same file (nginx `http`, Apache server config) stay medium and are listed, only alongside a hostname match, with the note `outer-level setting; may be overridden in the block`. An Ingress's `secretName` links the host to the certificate in that Secret when both are in the scan and the namespaces agree. Includes are not followed.
+
+Reachability uses the single enum `REACHABLE_PRODUCTION | REACHABLE_STATIC | DORMANT_LIBRARY | UNKNOWN`. A high match makes the scanned asset `REACHABLE_PRODUCTION`; everything else, including hostname-only matches and unmatched assets, is `UNKNOWN`. `REACHABLE_STATIC` and `DORMANT_LIBRARY` are reserved for code-level analysis and are not produced yet.
+
+`--json` prints one entry per endpoint (target, Mar-2027 status, hybrid support, correlations with `path`, `line`, `kind`, `rules`, `match`, `confidence`, `reachability`), the unmatched scan assets and a summary. Output is sorted and carries no timestamp beyond the probe report's own. `--cbom` writes one CycloneDX 1.7 BOM merging the probe and scan components, deduplicated by `bom-ref`; scan-derived components get `qshift:reachability` and one `qshift:correlation` property per matching endpoint (`cert-sha256 api.example.com:443`). Configuration findings stay out of the CBOM. Exit codes: `0` done (matching nothing is not an error), `1` an input is missing or not a probe/scan report.
+
 ## Limitations
 - Paths are verified against an embedded copy of the **Chrome Root Store** by default (`--trust-store chrome`; refresh with `make update-chrome-roots`). Use `--trust-store system` for the OS store, or `--roots bundle.pem` for private PKI. Chrome's per-anchor term limits are applied only with the Chrome store, as current Chrome (M153+) applies them. SCT signatures are not verified; the timestamp is used only to place the certificate against the limit.
 - Edge and Windows verdicts reuse the Chrome Root Store. Edge's own root store may differ, and Microsoft has not said whether Windows will also reject P-256 intermediates.

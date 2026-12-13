@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -30,6 +31,8 @@ type CertInfo struct {
 	PublicKeySHA256    string    `json:"publicKeySha256"` // SHA-256 of SubjectPublicKeyInfo
 	KeyBits            int       `json:"keyBits"`
 	QuantumVulnerable  bool      `json:"quantumVulnerable"`
+	// DNSNames are the DNS subject alternative names, lower-cased and sorted.
+	DNSNames []string `json:"dnsNames,omitempty"`
 }
 
 // Mar2027Status is the verdict for the Chrome P-256 CA distrust check.
@@ -108,7 +111,22 @@ func DescribeCert(c *x509.Certificate) CertInfo {
 		NotAfter:           c.NotAfter.UTC(),
 		SHA256:             hex.EncodeToString(sum[:]),
 		QuantumVulnerable:  vuln,
+		DNSNames:           dnsNames(c),
 	}
+}
+
+func dnsNames(c *x509.Certificate) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, n := range c.DNSNames {
+		n = strings.ToLower(n)
+		if n != "" && !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func name(cn, full string) string {

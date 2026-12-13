@@ -70,7 +70,7 @@ func TestHelpListsCommands(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	for _, c := range []string{"probe", "audit-2027", "scan", "version"} {
+	for _, c := range []string{"probe", "audit-2027", "scan", "correlate", "version"} {
 		if !strings.Contains(out, c) {
 			t.Errorf("--help missing %s", c)
 		}

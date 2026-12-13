@@ -46,6 +46,10 @@ type Info struct {
 	VerifiedBy  string       `json:"verifiedBy"`
 	CertRef     string       `json:"certRef,omitempty"` // referenced file, sanitized, as written
 	LinkedCerts []LinkedCert `json:"linkedCerts,omitempty"`
+	// BlockPath is the start lines of the enclosing blocks, outermost first
+	// (nginx http/server/location, Apache VirtualHost). Empty for IaC
+	// findings, whose block is Context.
+	BlockPath []int `json:"blockPath,omitempty"`
 }
 
 // Result is one directive-level finding. For TLSCONF-CERT-REF, RefRaw holds
@@ -135,14 +139,31 @@ func groupResults(list, software, directive, value, ctx, scope string, line int)
 }
 
 // AnalyzeNginx analyses nginx configuration text.
-func AnalyzeNginx(data []byte) []Result {
-	var out []Result
-	for _, s := range ParseNginx(data) {
+func AnalyzeNginx(data []byte) []Result { return AnalyzeNginxDoc(data).Results }
+
+// AnalyzeNginxDoc is AnalyzeNginx plus the hostnames declared by server blocks.
+// Each result carries the block path of its directive.
+func AnalyzeNginxDoc(data []byte) Analysis {
+	var an Analysis
+	stmts := ParseNginx(data)
+	for _, s := range stmts {
+		rs := nginxStmt(nil, s)
+		for i := range rs {
+			rs[i].Info.BlockPath = s.BlockPath
+		}
+		an.Results = append(an.Results, rs...)
+	}
+	an.Hosts = nginxHosts(stmts)
+	return an
+}
+
+func nginxStmt(out []Result, s Stmt) []Result {
+	{
 		val := strings.Join(s.Args, " ")
 		switch s.Name {
 		case "ssl_protocols", "proxy_ssl_protocols":
 			if len(s.Args) == 0 {
-				continue
+				return out
 			}
 			ctx, scope := CtxServer, ScopeNginxSSL
 			if s.Name == "proxy_ssl_protocols" {
@@ -155,12 +176,12 @@ func AnalyzeNginx(data []byte) []Result {
 			out = append(out, protocolResults(set, Nginx, s.Name, val, ctx, scope, s.Line)...)
 		case "ssl_ecdh_curve":
 			if len(s.Args) == 0 || strings.EqualFold(s.Args[0], "auto") {
-				continue // auto: the list built into OpenSSL
+				return out // auto: the list built into OpenSSL
 			}
 			out = append(out, groupResults(s.Args[0], Nginx, s.Name, val, CtxServer, ScopeNginxSSL, s.Line)...)
 		case "ssl_conf_command", "proxy_ssl_conf_command":
 			if len(s.Args) < 2 || !isGroupsCmd(s.Args[0]) {
-				continue
+				return out
 			}
 			ctx, scope := CtxServer, ScopeNginxSSL
 			if s.Name == "proxy_ssl_conf_command" {
@@ -169,7 +190,7 @@ func AnalyzeNginx(data []byte) []Result {
 			out = append(out, groupResults(s.Args[1], Nginx, s.Name, val, ctx, scope, s.Line)...)
 		case "ssl_certificate", "proxy_ssl_certificate":
 			if len(s.Args) == 0 {
-				continue
+				return out
 			}
 			ctx, scope := CtxServer, ScopeNginxSSL
 			if s.Name == "proxy_ssl_certificate" {
@@ -250,16 +271,33 @@ func ApacheProtocols(args []string) (set map[string]bool, ok bool) {
 }
 
 // AnalyzeApache analyses Apache httpd configuration text.
-func AnalyzeApache(data []byte) []Result {
-	var out []Result
-	for _, s := range ParseApache(data) {
+func AnalyzeApache(data []byte) []Result { return AnalyzeApacheDoc(data).Results }
+
+// AnalyzeApacheDoc is AnalyzeApache plus the hostnames declared by
+// VirtualHost blocks. Each result carries the block path of its directive.
+func AnalyzeApacheDoc(data []byte) Analysis {
+	var an Analysis
+	stmts := ParseApache(data)
+	for _, s := range stmts {
+		rs := apacheStmt(nil, s)
+		for i := range rs {
+			rs[i].Info.BlockPath = s.BlockPath
+		}
+		an.Results = append(an.Results, rs...)
+	}
+	an.Hosts = apacheHosts(stmts)
+	return an
+}
+
+func apacheStmt(out []Result, s Stmt) []Result {
+	{
 		name := strings.ToLower(s.Name)
 		val := strings.Join(s.Args, " ")
 		switch name {
 		case "sslprotocol", "sslproxyprotocol":
 			set, ok := ApacheProtocols(s.Args)
 			if !ok {
-				continue
+				return out
 			}
 			ctx := CtxServer
 			if name == "sslproxyprotocol" {
@@ -268,12 +306,12 @@ func AnalyzeApache(data []byte) []Result {
 			out = append(out, protocolResults(set, Apache, s.Name, val, ctx, ScopeApache, s.Line)...)
 		case "sslopensslconfcmd":
 			if len(s.Args) < 2 || !isGroupsCmd(s.Args[0]) {
-				continue
+				return out
 			}
 			out = append(out, groupResults(s.Args[1], Apache, s.Name, val, CtxServer, ScopeApache, s.Line)...)
 		case "sslcertificatefile", "sslcertificatechainfile":
 			if len(s.Args) == 0 || strings.HasPrefix(strings.ToLower(s.Args[0]), "pkcs11:") {
-				continue // a token identifier, not a file
+				return out // a token identifier, not a file
 			}
 			out = append(out, certRef(Apache, s.Name, val, CtxServer, ScopeApache, s.Line, s.Args[0]))
 		}

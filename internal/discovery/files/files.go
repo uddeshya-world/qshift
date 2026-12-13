@@ -80,6 +80,16 @@ type Finding struct {
 	P256Root          bool            `json:"p256Root,omitempty"` // self-signed P-256 CA
 	Notes             []string        `json:"notes,omitempty"`
 	Config            *tlsconf.Info   `json:"config,omitempty"` // kind tls-config only
+	Secret            string          `json:"secret,omitempty"` // "namespace/name" of the Kubernetes Secret a certificate is embedded in
+}
+
+// HostEntry is a hostname declaration found in a configuration file (data for
+// `qshift correlate`, not a finding).
+type HostEntry struct {
+	Path      string              `json:"path"`
+	Line      int                 `json:"line"` // start of the server block / object
+	Binding   tlsconf.HostBinding `json:"binding"`
+	BlockPath []int               `json:"blockPath,omitempty"`
 }
 
 // Skip records a path that was not inspected and why.
@@ -112,7 +122,10 @@ type Report struct {
 	Paths    []string  `json:"paths"`
 	Summary  Summary   `json:"summary"`
 	Findings []Finding `json:"findings"`
-	Skipped  []Skip    `json:"skipped"`
+	// Hostnames are the names configuration files declare, with the block each
+	// belongs to. They are not findings and are not counted in the summary.
+	Hostnames []HostEntry `json:"hostnames,omitempty"`
+	Skipped   []Skip      `json:"skipped"`
 }
 
 // Scan walks the given roots and inventories cryptographic material.
@@ -205,6 +218,16 @@ func (r *Report) finish() {
 			return a.Line < b.Line
 		}
 		return configRule(a) < configRule(b)
+	})
+	sort.SliceStable(r.Hostnames, func(i, j int) bool {
+		a, b := r.Hostnames[i], r.Hostnames[j]
+		if a.Path != b.Path {
+			return a.Path < b.Path
+		}
+		if a.Line != b.Line {
+			return a.Line < b.Line
+		}
+		return strings.Join(a.Binding.Names, ",") < strings.Join(b.Binding.Names, ",")
 	})
 	sort.SliceStable(r.Skipped, func(i, j int) bool {
 		if r.Skipped[i].Path != r.Skipped[j].Path {

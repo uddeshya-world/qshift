@@ -28,14 +28,7 @@ func FromScan(rep files.Report, generatedAt time.Time) BOM {
 		case f.Kind == files.KindPublicKey && f.PublicKeySHA256 != "":
 			ref = b.keyMaterial("public-key", "crypto/key/spki-sha256:"+f.PublicKeySHA256, f)
 		case f.Kind == files.KindPrivateKey:
-			id := f.PublicKeySHA256
-			if id != "" {
-				ref = "crypto/key/private/spki-sha256:" + id
-			} else {
-				// Encrypted or unparsed: no key identity, so key the asset by location.
-				sum := sha256.Sum256([]byte(f.Path + "#" + strconv.Itoa(f.Offset)))
-				ref = "crypto/key/private/file-sha256:" + hex.EncodeToString(sum[:])
-			}
+			ref = ScanRef(f)
 			ref = b.keyMaterial("private-key", ref, f)
 		default:
 			omitted++
@@ -122,4 +115,23 @@ func (b *builder) keyMaterial(typ, ref string, f files.Finding) string {
 	})
 	b.edge(ref, deps...)
 	return ref
+}
+
+// ScanRef returns the bom-ref FromScan gives the component for a certificate
+// or key finding, or "" for findings that are not part of the CBOM.
+func ScanRef(f files.Finding) string {
+	switch {
+	case f.Kind == files.KindCertificate && f.Cert != nil:
+		return certRef(*f.Cert)
+	case f.Kind == files.KindPublicKey && f.PublicKeySHA256 != "":
+		return "crypto/key/spki-sha256:" + f.PublicKeySHA256
+	case f.Kind == files.KindPrivateKey:
+		if f.PublicKeySHA256 != "" {
+			return "crypto/key/private/spki-sha256:" + f.PublicKeySHA256
+		}
+		// Encrypted or unparsed: no key identity, so key the asset by location.
+		sum := sha256.Sum256([]byte(f.Path + "#" + strconv.Itoa(f.Offset)))
+		return "crypto/key/private/file-sha256:" + hex.EncodeToString(sum[:])
+	}
+	return ""
 }

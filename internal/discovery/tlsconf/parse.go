@@ -11,6 +11,49 @@ type Stmt struct {
 	Name string
 	Args []string
 	Line int
+	// BlockPath lists the start lines of the enclosing blocks, outermost
+	// first, and BlockNames their directive names ("http", "server",
+	// "VirtualHost"). A block header statement belongs to its parent. Both
+	// are empty at top level and beyond maxBlockDepth.
+	BlockPath  []int
+	BlockNames []string
+}
+
+type frame struct {
+	name string
+	line int
+}
+
+const maxBlockDepth = 64
+
+type blockStack struct {
+	frames []frame
+	over   int // blocks opened beyond maxBlockDepth, not tracked
+}
+
+func (b *blockStack) push(name string, line int) {
+	if len(b.frames) >= maxBlockDepth {
+		b.over++
+		return
+	}
+	b.frames = append(b.frames, frame{name, line})
+}
+
+func (b *blockStack) pop() {
+	switch {
+	case b.over > 0:
+		b.over--
+	case len(b.frames) > 0:
+		b.frames = b.frames[:len(b.frames)-1]
+	}
+}
+
+func (b *blockStack) snapshot() (path []int, names []string) {
+	for _, f := range b.frames {
+		path = append(path, f.line)
+		names = append(names, f.name)
+	}
+	return path, names
 }
 
 const maxTokens = 4096 // per statement; longer ones are truncated, never fail
@@ -23,10 +66,17 @@ const maxTokens = 4096 // per statement; longer ones are truncated, never fail
 func ParseNginx(data []byte) []Stmt {
 	var out []Stmt
 	var cur []string
+	var stack blockStack
 	line, startLine := 1, 0
-	flush := func() {
+	flush := func(open bool) {
 		if len(cur) > 0 {
-			out = append(out, Stmt{Name: cur[0], Args: append([]string(nil), cur[1:]...), Line: startLine})
+			path, names := stack.snapshot()
+			out = append(out, Stmt{Name: cur[0], Args: append([]string(nil), cur[1:]...), Line: startLine, BlockPath: path, BlockNames: names})
+			if open {
+				stack.push(cur[0], startLine)
+			}
+		} else if open {
+			stack.push("", line)
 		}
 		cur = nil
 	}
@@ -50,11 +100,15 @@ func ParseNginx(data []byte) []Stmt {
 			for i < len(data) && data[i] != '\n' {
 				i++
 			}
-		case c == ';' || c == '{':
-			flush()
+		case c == ';':
+			flush(false)
+			i++
+		case c == '{':
+			flush(true)
 			i++
 		case c == '}':
 			cur = nil
+			stack.pop()
 			i++
 		case c == '"' || c == '\'':
 			var tok strings.Builder
@@ -102,7 +156,7 @@ func ParseNginx(data []byte) []Stmt {
 			i = j
 		}
 	}
-	flush()
+	flush(false)
 	return out
 }
 
@@ -112,6 +166,7 @@ func ParseNginx(data []byte) []Stmt {
 // quoted with backslash escapes. It never fails.
 func ParseApache(data []byte) []Stmt {
 	var out []Stmt
+	var stack blockStack
 	lines := bytes.Split(data, []byte{'\n'})
 	for n := 0; n < len(lines); n++ {
 		first := n + 1
@@ -128,7 +183,15 @@ func ParseApache(data []byte) []Stmt {
 		if len(toks) == 0 {
 			continue
 		}
-		out = append(out, Stmt{Name: toks[0], Args: toks[1:], Line: first})
+		if strings.HasPrefix(toks[0], "</") {
+			stack.pop()
+			continue
+		}
+		path, names := stack.snapshot()
+		out = append(out, Stmt{Name: toks[0], Args: toks[1:], Line: first, BlockPath: path, BlockNames: names})
+		if strings.HasPrefix(toks[0], "<") && !strings.HasSuffix(strings.TrimSpace(string(logical)), "/>") {
+			stack.push(strings.TrimSuffix(strings.TrimPrefix(toks[0], "<"), ">"), first)
+		}
 	}
 	return out
 }
