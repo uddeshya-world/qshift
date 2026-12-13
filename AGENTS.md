@@ -14,7 +14,7 @@ A change is done when `make test lint` passes and new behaviour has a test. Do n
 ## Hard rules
 - **Go ≥ 1.26.** It is required for `SecP256r1MLKEM768` / `SecP384r1MLKEM1024`. Do not lower `go.mod`.
 - **CGO-free, single static binary.** No Tree-sitter Go bindings (they need CGO). Use `go/ast` + `golang.org/x/tools` for Go, and Tree-sitter grammars compiled to WASM run under `wazero` for other languages.
-- **Dependencies:** Cobra is the only runtime dependency. Any new one needs a stated reason in the PR. Test-only deps (e.g. the JSON-schema validator) must not be linked into the binary.
+- **Dependencies:** runtime dependencies are Cobra (CLI), `github.com/hashicorp/hcl/v2` (`hclsyntax` only) and `go.yaml.in/yaml/v3` (static IaC parsing for `qshift scan`: Terraform and Kubernetes/Envoy YAML; owner-approved 2026-12-13; use `go.yaml.in/yaml/v3`, never `gopkg.in/yaml.v3`). hcl/v2 is MPL-2.0 and is credited in `THIRD_PARTY_NOTICES.md`. Any other new one needs a stated reason in the PR. Test-only deps (e.g. the JSON-schema validator) must not be linked into the binary.
 - **Never invent data.** A CBOM field with no exact CycloneDX 1.7 value is omitted, not approximated. A date, version range or vendor behaviour without a primary source is not shipped.
 - **Deterministic output.** Sort everything that reaches JSON, CBOM or HTML, so runs diff cleanly.
 - **No secrets, no strategy docs in the repo.** `docs/private/` is git-ignored; keep it that way.

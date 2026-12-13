@@ -297,11 +297,19 @@ reports, with file:line, nginx, Apache and Envoy settings that disable TLS 1.3
 or pin the key-exchange groups without a hybrid ML-KEM group. Severities:
 high, medium, low, info. The analysis is static and per directive: includes are
 not followed and inheritance between configuration levels is not resolved.
-Envoy YAML is not covered; only JSON.
+It additionally reads Terraform (*.tf), Kubernetes and Envoy YAML
+(*.yaml, *.yml) and Envoy JSON: AWS ELB/CloudFront/KMS/ACM, GCP SSL policies,
+Azure Application Gateway, tls_private_key, ingress-nginx, AWS Load Balancer
+Controller annotations, cert-manager and Envoy TLS parameters. Only static
+literals are evaluated (variables are counted as dynamic and not reported);
+Helm templates and unparsable files are skipped and counted. Certificates in
+Kubernetes TLS Secrets are reported like on-disk certificates; Secret keys are
+never read.
 
 Exit codes (same convention as probe): 0 nothing to act on, 1 a path could not
-be read (runtime error), 2 at least one P-256 CA certificate was found. TLS
-configuration findings do not change the exit code.`,
+be read (runtime error), 2 at least one P-256 CA certificate was found (on disk
+or in a Kubernetes TLS Secret). TLS configuration and IaC findings do not
+change the exit code.`,
 		Example: `  qshift scan
   qshift scan ./deploy /etc/ssl --json
   qshift scan . --cbom cbom.json`,

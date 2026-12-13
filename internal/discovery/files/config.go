@@ -28,6 +28,10 @@ func configSoftware(path string) string {
 		return "conf"
 	case ".json":
 		return tlsconf.Envoy
+	case ".tf":
+		return tlsconf.Terraform
+	case ".yaml", ".yml":
+		return "yaml"
 	case "":
 		for _, part := range strings.Split(filepath.ToSlash(filepath.Dir(path)), "/") {
 			if configDirs[part] {
@@ -72,9 +76,23 @@ func (r *Report) analyzeConfigs(cfgs []configFile) {
 			continue
 		}
 		var results []tlsconf.Result
-		if c.kind == tlsconf.Envoy {
+		switch c.kind {
+		case tlsconf.Envoy:
 			results = tlsconf.AnalyzeEnvoy(data)
-		} else {
+		case tlsconf.Terraform, "yaml":
+			var an tlsconf.Analysis
+			if c.kind == tlsconf.Terraform {
+				an = tlsconf.AnalyzeTerraform(c.path, data)
+			} else {
+				an = tlsconf.AnalyzeYAML(data)
+			}
+			results = an.Results
+			r.Summary.DynamicValues += an.Dynamic
+			if an.Unparsed {
+				r.Summary.UnparsedConfigs++
+			}
+			r.Findings = append(r.Findings, secretCerts(filepath.ToSlash(c.path), an.Secrets)...)
+		default:
 			results = append(tlsconf.AnalyzeNginx(data), tlsconf.AnalyzeApache(data)...)
 		}
 		for _, res := range results {
@@ -119,4 +137,26 @@ func linkCert(f *Finding, cfgDir, raw string, byPath map[string][]tlsconf.Linked
 			break
 		}
 	}
+}
+
+// secretCerts runs the certificates embedded in Kubernetes TLS Secrets through
+// the normal PEM path. Anything that is not a certificate is dropped on the
+// spot: a Secret's key material is never reported.
+func secretCerts(path string, secrets []tlsconf.SecretCert) []Finding {
+	var out []Finding
+	for _, sc := range secrets {
+		where := sc.Name
+		if sc.Namespace != "" {
+			where = sc.Namespace + "/" + sc.Name
+		}
+		for _, f := range inspectPEM(path, sc.PEM) {
+			if f.Kind != KindCertificate {
+				continue
+			}
+			f.Line, f.Offset = sc.Line, 0
+			f.Notes = append(f.Notes, "embedded in Secret "+tlsconf.Sanitize(where))
+			out = append(out, f)
+		}
+	}
+	return out
 }

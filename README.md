@@ -60,7 +60,7 @@ Identifies certificates, private and public keys (PEM, DER, OpenSSH) and keystor
 
 Exit codes: `0` nothing to act on, `1` a path could not be read, `2` a P-256 CA certificate was found. TLS configuration findings do not change the exit code.
 
-`scan` also reads web-server TLS configuration (`*.conf`, extensionless files under `sites-available`, `sites-enabled`, `conf.d` and `conf-enabled`, and Envoy `*.json`) and reports, with `file:line`, settings that block or weaken hybrid post-quantum key exchange. Each finding carries a rule ID, a severity (`high`: hybrid key exchange impossible; `medium`: hybrid overridden away from the default; `low`: classical weakness; `info`: inventory) and the vendor documentation URL it rests on.
+`scan` also reads web-server TLS configuration (`*.conf`, extensionless files under `sites-available`, `sites-enabled`, `conf.d` and `conf-enabled`, and Envoy `*.json`; see below for IaC) and reports, with `file:line`, settings that block or weaken hybrid post-quantum key exchange. Each finding carries a rule ID, a severity (`high`: hybrid key exchange impossible; `medium`: hybrid overridden away from the default; `low`: classical weakness; `info`: inventory) and the vendor documentation URL it rests on.
 
 | Rule | Check |
 |---|---|
@@ -69,7 +69,24 @@ Exit codes: `0` nothing to act on, `1` a path could not be read, `2` a P-256 CA 
 | `TLSCONF-GROUPS-NO-HYBRID` (medium) | A pinned group list with no ML-KEM group, or one that removes it: nginx `ssl_ecdh_curve`, `ssl_conf_command` / `proxy_ssl_conf_command` `Groups`/`Curves`, Apache `SSLOpenSSLConfCmd Groups`/`Curves`, Envoy `ecdh_curves`. `auto` and `DEFAULT` are not pinned. Worded conditionally: the scanner cannot know the linked OpenSSL version. |
 | `TLSCONF-CERT-REF` (info) | Certificate files named by `ssl_certificate`, `proxy_ssl_certificate`, `SSLCertificateFile`, `SSLCertificateChainFile` and Envoy `certificate_chain.filename`, linked to the certificate findings of the same scan (SHA-256, algorithm, `p256CA`) when the file is among the scan roots. |
 
-Limits: analysis is static and per directive. `include` is not followed and inheritance between `http`/`server`/`location` is not resolved, so a finding describes one directive, not the effective configuration. Envoy **YAML is not covered** (it needs a YAML dependency); only JSON configs are read. The CBOM omits configuration findings: CycloneDX 1.7 has no exact place for a configured, unobserved protocol or group list.
+### Infrastructure as code and Kubernetes
+
+`scan` also reads Terraform (`*.tf`), Kubernetes and Envoy YAML (`*.yaml`, `*.yml`, multi-document) and Envoy JSON. Terraform is parsed with HCL (`hclsyntax`) and only static literals are evaluated; a value that is a variable, reference or interpolation is counted as "dynamic" in the summary and yields no finding. Documented provider defaults apply only where the attribute is absent. Findings carry the resource (`resource.<type>.<name>` or `<Kind>/<namespace>/<name>`) as context.
+
+| Source | What is checked |
+|---|---|
+| AWS ELB (`aws_lb_listener` / `aws_alb_listener` `ssl_policy`, ALB Ingress `alb.ingress.kubernetes.io/ssl-policy`, Service `...aws-load-balancer-ssl-negotiation-policy`) | Policy name against a table taken from the AWS ALB and NLB docs: no TLS 1.3 (`TLSCONF-TLS13-DISABLED`), TLS 1.3 without hybrid post-quantum groups (`TLSCONF-GROUPS-NO-HYBRID`, naming the `-PQ-` variant when the table has one), TLS 1.0/1.1 allowed (`TLSCONF-LEGACY-PROTOCOL`). Other `-PQ-` names count as hybrid; any other unknown name gets one info finding, `TLSCONF-POLICY-UNRECOGNISED`. A Terraform HTTPS/TLS listener with no `ssl_policy` gets the Terraform default `ELBSecurityPolicy-2016-08`; the ALB Ingress and Service defaults apply only when `certificate-arn` / `ssl-cert` is set. Nothing is claimed about resources created outside Terraform. |
+| `aws_cloudfront_distribution` | Only `viewer_certificate.minimum_protocol_version` of `SSLv3`, `TLSv1`, `TLSv1_2016`, `TLSv1.1_2016` (legacy). Every CloudFront viewer policy supports TLS 1.3, so `TLSv1.2_*` is never flagged. |
+| `google_compute_ssl_policy` | `min_tls_version` TLS_1_0, TLS_1_1 or unset (default TLS_1_0): legacy only, it does not disable TLS 1.3. `post_quantum_key_exchange = "DEFERRED"` withholds X25519MLKEM768. |
+| `azurerm_application_gateway` `ssl_policy` (also inside `ssl_profile`) | Predefined `policy_name` table (no TLS 1.3 for the 2015, 2017 and 2017S policies; minimum 1.0/1.1), `disabled_protocols` containing `TLSv1_3`, `min_protocol_version` TLSv1_0/TLSv1_1. Azure documents no post-quantum option. |
+| ingress-nginx | ConfigMap keys `ssl-protocols` and `ssl-ecdh-curve` (nginx syntax, `auto` is not pinned) and the Ingress annotation `nginx.ingress.kubernetes.io/proxy-ssl-protocols` (upstream side). |
+| `IAC-CLASSICAL-KEY` (info) | `aws_kms_key` classical key specs (naming ML-DSA or ML-KEM by key usage), `aws_acm_certificate` `key_algorithm` (default RSA_2048 for requested certificates; no PQ option documented by ACM), `tls_private_key` (RSA, ECDSA, ED25519; the provider keeps the key unencrypted in state) and cert-manager `Certificate` `spec.privateKey` (an unset algorithm is reported as unknown). |
+| Envoy YAML | The same `tls_params` checks as Envoy JSON, for documents with `static_resources`, `dynamic_resources` or an `envoy.extensions.transport_sockets.tls` `@type`. |
+| Kubernetes TLS `Secret` | The certificates in `tls.crt` (base64 `data` or `stringData`) become ordinary certificate findings (P-256 CA flag, exit code 2, CBOM). `tls.key` and every other Secret key are never read. |
+
+Helm templates (`{{`) and files that fail to parse are skipped and counted as "unparsed configs" in the summary; this never changes the exit code. `.terraform` directories are not scanned.
+
+Limits: analysis is static and per setting. `include` is not followed, Terraform modules, variables and `for_each` are not evaluated, and inheritance between `http`/`server`/`location` is not resolved, so a finding describes one setting, not the effective configuration. YAML aliases are not followed, and documents deeper than 64 levels or with more than 100 aliases are skipped. `.tf.json` files are not read. The CBOM omits configuration and IaC findings (CycloneDX 1.7 has no exact place for a configured, unobserved protocol or group list) but includes certificates found in Kubernetes Secrets.
 
 ## Limitations
 - Paths are verified against an embedded copy of the **Chrome Root Store** by default (`--trust-store chrome`; refresh with `make update-chrome-roots`). Use `--trust-store system` for the OS store, or `--roots bundle.pem` for private PKI. Chrome's per-anchor term limits are applied only with the Chrome store, as current Chrome (M153+) applies them. SCT signatures are not verified; the timestamp is used only to place the certificate against the limit.

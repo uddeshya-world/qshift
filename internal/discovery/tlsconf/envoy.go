@@ -117,6 +117,12 @@ func AnalyzeEnvoy(data []byte) []Result {
 	if err != nil || root == nil {
 		return nil
 	}
+	return analyzeEnvoyTree(root)
+}
+
+// analyzeEnvoyTree walks a parsed Envoy document (from JSON or YAML) for
+// TlsParameters and certificate chain files.
+func analyzeEnvoyTree(root *jnode) []Result {
 	var out []Result
 	var walk func(n *jnode)
 	walk = func(n *jnode) {

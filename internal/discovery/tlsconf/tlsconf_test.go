@@ -259,7 +259,7 @@ func TestRuleTableHasProvenance(t *testing.T) {
 			t.Errorf("rule %+v incomplete", r)
 		}
 		for _, s := range r.Sources {
-			if !strings.HasPrefix(s.URL, "https://") || s.Checked != "2026-12-12" || s.Scope == "" {
+			if !strings.HasPrefix(s.URL, "https://") || s.Checked != Checked && s.Checked != Checked13 || s.Scope == "" {
 				t.Errorf("rule %s source %+v", r.ID, s)
 			}
 		}

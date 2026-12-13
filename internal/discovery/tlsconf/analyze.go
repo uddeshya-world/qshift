@@ -37,9 +37,11 @@ type Info struct {
 	Severity    string       `json:"severity"`
 	Software    string       `json:"software"`
 	Directive   string       `json:"directive"`
-	Value       string       `json:"value"` // sanitized
-	Context     string       `json:"context"`
-	Source      string       `json:"source"` // primary-source URL
+	Value       string       `json:"value"`          // sanitized
+	Context     string       `json:"context"`        // server|proxy|unknown, or the resource (resource.<type>.<name>, <Kind>/<ns>/<name>) for IaC
+	Side        string       `json:"side,omitempty"` // server|proxy where an IaC setting names its side
+	Source      string       `json:"source"`         // primary-source URL
+	Sources     []string     `json:"sources,omitempty"`
 	Title       string       `json:"title"`
 	VerifiedBy  string       `json:"verifiedBy"`
 	CertRef     string       `json:"certRef,omitempty"` // referenced file, sanitized, as written

@@ -58,7 +58,7 @@ const (
 )
 
 // skipDirs are never descended into (unless named explicitly as a root).
-var skipDirs = map[string]bool{".git": true, "node_modules": true, "vendor": true, "dist": true, "bin": true}
+var skipDirs = map[string]bool{".git": true, "node_modules": true, "vendor": true, "dist": true, "bin": true, ".terraform": true}
 
 // Finding is one piece of cryptographic material found in a file.
 type Finding struct {
@@ -97,6 +97,8 @@ type Summary struct {
 	QuantumVulnerable int            `json:"quantumVulnerable"`
 	P256CA            int            `json:"p256CA"`
 	ByRule            map[string]int `json:"byRule"` // tls-config findings per rule ID
+	UnparsedConfigs   int            `json:"unparsedConfigs"`
+	DynamicValues     int            `json:"dynamicValues"` // IaC settings with non-literal values (no finding)
 	Skipped           int            `json:"skipped"`
 	SkippedByReason   map[string]int `json:"skippedByReason"`
 	Unreadable        int            `json:"unreadable"`
@@ -303,6 +305,12 @@ func (r Report) WriteText(w io.Writer) error {
 	}
 	fmt.Fprintf(w, "quantum-vulnerable: %d\n", s.QuantumVulnerable)
 	fmt.Fprintf(w, "P-256 CA certificates: %d\n", s.P256CA)
+	if s.UnparsedConfigs > 0 {
+		fmt.Fprintf(w, "unparsed configs (templates, syntax errors): %d\n", s.UnparsedConfigs)
+	}
+	if s.DynamicValues > 0 {
+		fmt.Fprintf(w, "dynamic IaC values (not resolved, no finding): %d\n", s.DynamicValues)
+	}
 	rules := make([]string, 0, len(s.ByRule))
 	for k := range s.ByRule {
 		rules = append(rules, k)
