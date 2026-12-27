@@ -1,0 +1,3 @@
+SARIF 2.1.0 JSON schema (OASIS Standard, errata 01), downloaded from
+https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json
+Fetched 2026-12-27. Used only by tests (schema validation); not embedded in the binary.
