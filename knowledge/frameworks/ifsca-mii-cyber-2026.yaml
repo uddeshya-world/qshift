@@ -1,0 +1,12 @@
+id: IFSCA-MII-CYBER-2026
+issuer: "International Financial Services Centres Authority"
+title: "Press release: IFSCA Issues Comprehensive Cybersecurity Guidelines for Market Infrastructure Institutions in GIFT IFSC (Guidelines on Cyber Security and Cyber Resilience for MIIs in IFSC)"
+ref: "Circular No. IFSCA-CSD/MSC/2/2026-DCS (wording below is from the press release; the circular text was not read)"
+issued: 2026-04-20
+status: in-force
+url: https://ifsca.gov.in/CommonDirect/ViewFile?id=d575554ec59b09e7fde503d3a8d621a7&fileName=Press_Release__MII_Guidelines_200426_20260420_0619.pdf
+checked: 2026-12-27
+controls:
+  - id: "Press release, Key highlights, Post-Quantum Cryptography (PQC)"
+    quote: "MIIs must conduct annual Cryptographic Risk Assessments and establish roadmaps for adopting PQC standards (e.g. NIST FIPS 203, 204 and 205) to future-proof critical systems against quantum computing threats."
+    maps_to: [pqc]

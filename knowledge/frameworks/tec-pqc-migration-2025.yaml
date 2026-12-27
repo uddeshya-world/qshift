@@ -1,0 +1,18 @@
+id: TEC-910018-2025
+issuer: "Telecommunication Engineering Centre (TEC), Department of Telecommunications"
+title: "Technical Report: Migration to Post-Quantum Cryptography"
+ref: "TEC 910018:2025, Release 1.0"
+issued: 2025-01-01
+status: guidance
+url: https://www.tec.gov.in/pdf/TR/Final%20technical%20report%20on%20migration%20to%20PQC%2028-03-25.pdf
+checked: 2026-12-27
+controls:
+  - id: "section 2.6"
+    quote: "A cryptographic inventory typically includes a list of algorithms and keys used in applications and infrastructure."
+    maps_to: [inventory]
+  - id: "section 3.2 item c"
+    quote: "Existing communication protocols, such as TLS, SSH, S/MIME, and IPsec, must be updated to support PQC algorithms."
+    maps_to: [tls-config, pqc]
+  - id: "section 4.2.1"
+    quote: "The idea is to adapt to an alternative cryptographic standard quickly without making any major changes to infrastructure."
+    maps_to: [crypto-agility]

@@ -1,0 +1,33 @@
+id: RBI-QSAFE-2026
+issuer: "Reserve Bank of India (Expert Committee on Quantum Secure and Adaptive Financial Ecosystem, Q-SAFE)"
+title: "Q-SAFE Committee Report: Framework for a Quantum Secure and Adaptive Financial Ecosystem (SETU framework)"
+ref: "RBI Reports listing, ID 1330; committee letter of transmittal dated 2026-12-07 (no circular number; committee recommendations, not RBI directions)"
+issued: 2026-12-09
+status: guidance
+url: https://www.rbi.org.in/scripts/PublicationReportDetails.aspx?UrlPage=&ID=1330
+checked: 2026-12-27
+controls:
+  - id: "Recommendation 3"
+    quote: "Entities should establish and maintain an enterprise-wide CBOM covering cryptographic assets and dependencies across their technology environments."
+    maps_to: [inventory]
+  - id: "Recommendation 3"
+    quote: "Initial efforts should prioritise establishing a baseline inventory of critical systems by December 31, 2027, in alignment with the national milestone for CII, followed by progressive expansion across the enterprise."
+    maps_to: [inventory]
+  - id: "para 4.3.18"
+    quote: "At a minimum, the CBOM should cover cryptographic algorithms and parameters, keys and certificates, PKI and trust anchors, cryptographic protocols, cryptographic libraries, HSMs and KMS"
+    maps_to: [inventory, key-management, certificate-lifecycle]
+  - id: "para 4.3.22"
+    quote: "entities should begin requesting CBOMs from relevant vendors from FY 2026-27 and progressively incorporate mandatory CBOM submission requirements into procurement policies and service agreements from FY 2027-28."
+    maps_to: [inventory]
+  - id: "Recommendation 5"
+    quote: "Entities should establish crypto-agility as an ongoing institutional capability, with ability to adapt to evolving cryptographic standards, security requirements and technological developments, including advances in quantum and AI, with minimal disruption to operations."
+    maps_to: [crypto-agility]
+  - id: "Recommendation 6"
+    quote: "Entities should establish an organised and well-governed framework for the lifecycle management of cryptographic algorithms, keys and digital certificates, covering their generation, distribution, storage, rotation, renewal, revocation and retirement."
+    maps_to: [key-management, certificate-lifecycle]
+  - id: "para 4.3.50"
+    quote: "This may include upgrading transport security protocols, strengthening symmetric encryption through appropriate key sizes, adopting stronger hash functions and disabling weak and obsolete protocol versions."
+    maps_to: [tls-config]
+  - id: "para 4.3.51"
+    quote: "entities covered by the accelerated pathway should complete initial system-level quantum-risk classification and migration planning by 2027, migrate identified high-priority systems by 2028 and work towards full PQC or appropriate hybrid adoption by 2029."
+    maps_to: [pqc]
