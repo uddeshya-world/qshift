@@ -96,12 +96,12 @@ Limits: analysis is static and per setting. `include` is not followed, Terraform
 ## CI: GitHub Action
 ```yaml
 - uses: actions/checkout@v7
-- uses: uddeshya-world/qshift@v0.2.0
+- uses: uddeshya-world/qshift@v0.3.0
   with:
     domains-file: domains.txt
     fail-on: fail          # fail | warn | none
 ```
-The Action runs `audit-2027` in the pinned qshift image, adds the Markdown summary to the job summary, writes the HTML scorecard (`html-out`) and sets the outputs `scorecard-path` and `verdict-counts`. It needs a Linux runner with Docker and `jq`, and it works once the `0.2.0` image is published. [docs/ci.md](docs/ci.md) has a full workflow (push, pull request and weekly schedule) and a `scan` job that uploads SARIF to code scanning.
+The Action runs `audit-2027` in the pinned qshift image, adds the Markdown summary to the job summary, writes the HTML scorecard (`html-out`) and sets the outputs `scorecard-path` and `verdict-counts`. It needs a Linux runner with Docker and `jq`. Each Action release runs the qshift image of the same version. [docs/ci.md](docs/ci.md) has a full workflow (push, pull request and weekly schedule) and a `scan` job that uploads SARIF to code scanning.
 
 To run qshift weekly and alert on drift (`qshift diff OLD NEW`, exit 2 on a regression), see [docs/monitoring.md](docs/monitoring.md).
 
