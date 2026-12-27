@@ -1,0 +1,15 @@
+id: TEST-FW-1
+issuer: Test Authority
+title: "Test framework"
+ref: "Circular 1/2024"
+issued: 2024-01-15
+status: in-force
+url: https://example.org/fw1
+checked: 2026-12-27
+controls:
+  - id: "para 1"
+    quote: "Maintain an inventory of cryptographic assets."
+    maps_to: [inventory, key-management]
+  - id: "para 2"
+    quote: "Plan for agility."
+    maps_to: [crypto-agility]
