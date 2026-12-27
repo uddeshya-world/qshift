@@ -10,7 +10,7 @@
 //	issuer: ...
 //	title: ...
 //	ref: ...
-//	issued: 2023-11-07         # YYYY-MM-DD
+//	issued: 2023-11-07         # YYYY-MM-DD, or YYYY-MM when the document gives only a month
 //	status: in-force           # draft | consultation | in-force | guidance
 //	url: https://...           # https only
 //	checked: 2026-12-27        # YYYY-MM-DD, date the source was read
@@ -123,8 +123,12 @@ func (f Framework) Validate() error {
 			return fmt.Errorf("%s: %s is required", f.ID, r.name)
 		}
 	}
-	if err := checkDate("issued", f.Issued); err != nil {
-		return fmt.Errorf("%s: %w", f.ID, err)
+	if _, err := time.Parse("2006-01", f.Issued); err != nil {
+		// A month alone is allowed: some documents give only "May 2026",
+		// and a day would be invented.
+		if err := checkDate("issued", f.Issued); err != nil {
+			return fmt.Errorf("%s: %w (or YYYY-MM)", f.ID, err)
+		}
 	}
 	if err := checkDate("checked", f.Checked); err != nil {
 		return fmt.Errorf("%s: %w", f.ID, err)
@@ -144,10 +148,13 @@ func (f Framework) Validate() error {
 		if strings.TrimSpace(c.ID) == "" {
 			return fmt.Errorf("%s: control %d has no id", f.ID, i+1)
 		}
-		if seen[c.ID] {
-			return fmt.Errorf("%s: duplicate control id %q", f.ID, c.ID)
+		// One clause may be quoted more than once; the same clause and
+		// quote twice is a copy error.
+		key := c.ID + "\x00" + c.Quote
+		if seen[key] {
+			return fmt.Errorf("%s: duplicate control %q with the same quote", f.ID, c.ID)
 		}
-		seen[c.ID] = true
+		seen[key] = true
 		if strings.TrimSpace(c.Quote) == "" {
 			return fmt.Errorf("%s: control %q has no quote", f.ID, c.ID)
 		}

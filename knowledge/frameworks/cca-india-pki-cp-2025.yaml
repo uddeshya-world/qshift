@@ -7,10 +7,10 @@ status: in-force
 url: https://cca.gov.in/sites/files/pdf/guidelines/CCA-CP.pdf
 checked: 2026-12-27
 controls:
-  - id: "para 6.1.5"
+  - id: "para 6.1.5 (CA keys)"
     quote: "All CAs, Time Stamp Authority, OCSP Responder and Code Signing certificates shall be 2048 bit RSA. Or ECDSA with p-256 curve parameter"
     maps_to: [key-management, tls-config]
-  - id: "para 6.1.5"
+  - id: "para 6.1.5 (subscriber suites)"
     quote: "All subscriber (human, SSL, and device) certificates and Transport Layer Security (TLS) protocols shall use the following algorithm suites."
     maps_to: [tls-config]
   - id: "para 6.1.5, algorithm table"

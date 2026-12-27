@@ -25,7 +25,7 @@ func TestFrameworkYAMLWellFormed(t *testing.T) {
 		Issuer   string    `yaml:"issuer"`
 		Title    string    `yaml:"title"`
 		Ref      string    `yaml:"ref"`
-		Issued   time.Time `yaml:"issued"`
+		Issued   string    `yaml:"issued"`
 		Status   string    `yaml:"status"`
 		URL      string    `yaml:"url"`
 		Checked  time.Time `yaml:"checked"`
@@ -59,7 +59,7 @@ func TestFrameworkYAMLWellFormed(t *testing.T) {
 		}
 		ids[fw.ID] = f
 		if fw.ID != strings.ToUpper(fw.ID) || fw.Issuer == "" || fw.Title == "" || fw.Ref == "" ||
-			!strings.HasPrefix(fw.URL, "https://") || fw.Issued.IsZero() || fw.Checked.IsZero() ||
+			!strings.HasPrefix(fw.URL, "https://") || fw.Issued == "" || fw.Checked.IsZero() ||
 			!statuses[fw.Status] || len(fw.Controls) == 0 {
 			t.Errorf("%s: incomplete: %+v", f, fw)
 		}

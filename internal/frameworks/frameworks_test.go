@@ -33,21 +33,22 @@ func TestParseValid(t *testing.T) {
 
 func TestSchemaRejects(t *testing.T) {
 	cases := map[string]struct{ old, new, want string }{
-		"unknown field":   {"issuer: I", "issuer: I\nbogus: 1", "bogus"},
-		"bad status":      {"status: in-force", "status: final", "status"},
-		"http url":        {"https://example.org/x", "http://example.org/x", "https"},
-		"no url host":     {"https://example.org/x", "https://", "https"},
-		"empty quote":     {"    quote: q\n", "    quote: \"\"\n", "no quote"},
-		"absent quote":    {"    quote: q\n", "", "no quote"},
-		"unknown tag":     {"[inventory]", "[inventory, vibes]", "unknown tag"},
-		"empty maps_to":   {"[inventory]", "[]", "empty maps_to"},
-		"bad id":          {"id: X-1", "id: x_1", "uppercase"},
-		"bad issued":      {"issued: 2024-01-01", "issued: 01/01/2024", "YYYY-MM-DD"},
-		"bad checked":     {"checked: 2026-12-27", "checked: soon", "YYYY-MM-DD"},
-		"no controls":     {"controls:\n  - id: a\n    quote: q\n    maps_to: [inventory]\n", "controls: []\n", "no controls"},
-		"missing title":   {"title: T", "title: \"\"", "title"},
-		"duplicate ctrl":  {"    maps_to: [inventory]\n", "    maps_to: [inventory]\n  - id: a\n    quote: q2\n    maps_to: [pqc]\n", "duplicate control"},
-		"second document": {"controls:", "---\nid: Y\ncontrols:", "more than one"},
+		"unknown field":    {"issuer: I", "issuer: I\nbogus: 1", "bogus"},
+		"bad status":       {"status: in-force", "status: final", "status"},
+		"http url":         {"https://example.org/x", "http://example.org/x", "https"},
+		"no url host":      {"https://example.org/x", "https://", "https"},
+		"empty quote":      {"    quote: q\n", "    quote: \"\"\n", "no quote"},
+		"absent quote":     {"    quote: q\n", "", "no quote"},
+		"unknown tag":      {"[inventory]", "[inventory, vibes]", "unknown tag"},
+		"empty maps_to":    {"[inventory]", "[]", "empty maps_to"},
+		"bad id":           {"id: X-1", "id: x_1", "uppercase"},
+		"bad issued":       {"issued: 2024-01-01", "issued: 01/01/2024", "YYYY-MM-DD"},
+		"bad issued month": {"issued: 2024-01-01", "issued: 2024-13", "YYYY-MM-DD"},
+		"bad checked":      {"checked: 2026-12-27", "checked: soon", "YYYY-MM-DD"},
+		"no controls":      {"controls:\n  - id: a\n    quote: q\n    maps_to: [inventory]\n", "controls: []\n", "no controls"},
+		"missing title":    {"title: T", "title: \"\"", "title"},
+		"duplicate ctrl":   {"    maps_to: [inventory]\n", "    maps_to: [inventory]\n  - id: a\n    quote: q\n    maps_to: [pqc]\n", "duplicate control"},
+		"second document":  {"controls:", "---\nid: Y\ncontrols:", "more than one"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
