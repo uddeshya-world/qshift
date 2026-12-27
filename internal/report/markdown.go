@@ -102,6 +102,9 @@ func mdCell(s string) string {
 	return mdEscape(s)
 }
 
+// MDEscape is mdEscape for other packages that render server-supplied text.
+func MDEscape(s string) string { return mdEscape(s) }
+
 // mdEscape makes untrusted text inert in GFM, including inside a job summary
 // that renders raw HTML: control characters are dropped (CR, LF and tab become
 // a space), < > & " ' are HTML-escaped, backslash becomes an entity so it can
