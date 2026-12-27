@@ -150,6 +150,22 @@ The first matching entry in file order wins. Host patterns match endpoints, and 
 
 Interop rules are YAML files in `knowledge/interop_rules/`, embedded in the binary. Each has a severity, a matcher over signals qshift already produces (scan rule IDs with software, directive and value conditions, probe fields, P-256 flags), a failure mode, mitigations, at least one https source with its checked date, and `verified_by` (`harness`, `vendor` or `field`). The loader rejects unknown fields; a test rejects any rule without sources, without `verified_by`, with a duplicate id, or that cannot fire. The plan lists the rule IDs, titles, mitigations and sources of every rule that matched an asset. Limitation: a groups list that contains `DEFAULT` but is not flagged by the scanner (for example `DEFAULT:secp384r1`) produces no finding, so CVE-2026-2673 is reported only when the scanner already flagged the list.
 
+## Find your hostnames from CT logs
+```sh
+qshift discover ct example.com -o targets.txt
+qshift audit-2027 --domains targets.txt --html scorecard.html
+```
+Certificate Transparency logs are public lists of every certificate issued. `discover ct` asks [crt.sh](https://crt.sh) which hostnames under your domain have a certificate, and writes them one per line. It contacts crt.sh only, prints that host to stderr, and sends the User-Agent `qshift/<version>` and nothing else.
+
+- By default only certificates that are still valid count. Use `--include-expired` to add old ones.
+- Wildcard names (`*.example.com`) are not hosts, so they stay out of the targets file. `--wildcards=base` adds their base name (`example.com`).
+- Names outside the domain and IP addresses are dropped. The list is sorted and has no duplicates.
+- `--json FILE` writes the same data with first and last dates and issuers per name, including wildcards.
+- `--timeout` sets the time for each request (default 30s). A 429 or 5xx reply is tried once more.
+- No names found: nothing is printed to stdout, a note goes to stderr, and the exit code is 0. Errors exit 1.
+
+CT shows names that have certificates. It does not show that a host is up, and it can miss hosts without public certificates.
+
 ## Limitations
 - Paths are verified against an embedded copy of the **Chrome Root Store** by default (`--trust-store chrome`; refresh with `make update-chrome-roots`). Use `--trust-store system` for the OS store, or `--roots bundle.pem` for private PKI. Chrome's per-anchor term limits are applied only with the Chrome store, as current Chrome (M153+) applies them. SCT signatures are not verified; the timestamp is used only to place the certificate against the limit.
 - Edge and Windows verdicts reuse the Chrome Root Store. Edge's own root store may differ, and Microsoft has not said whether Windows will also reject P-256 intermediates.
