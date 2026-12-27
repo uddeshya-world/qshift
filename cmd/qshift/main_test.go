@@ -186,6 +186,22 @@ func TestMarkdownOutput(t *testing.T) {
 	}
 }
 
+func TestCSVFlag(t *testing.T) {
+	c, _, err := newRoot().Find([]string{"audit-2027"})
+	if err != nil || c.Flags().Lookup("csv") == nil {
+		t.Fatalf("audit-2027 has no --csv flag: %v", err)
+	}
+	if p, _, err := newRoot().Find([]string{"probe"}); err != nil || p.Flags().Lookup("csv") != nil {
+		t.Errorf("probe must not have --csv")
+	}
+	good, bad, roots := fixture(t)
+	dir := t.TempDir()
+	out, code := run(t, "audit-2027", "-q", "--roots", roots, "--csv", "-", "-o", filepath.Join(dir, "s.html"), good, bad)
+	if code != probe.ExitNonCompliant || !strings.HasPrefix(out, "target,verdict,reason,") {
+		t.Errorf("exit %d, out %q", code, out)
+	}
+}
+
 func TestScanCommand(t *testing.T) {
 	dir := t.TempDir()
 	clean := filepath.Join(dir, "clean")

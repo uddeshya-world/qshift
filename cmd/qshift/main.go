@@ -253,6 +253,7 @@ Exit codes: 0 no endpoint fails the cutoff, 1 a target could not be probed,
 	cmd.Flags().StringVar(&jsonOut, "json", "", "also write probe.json here")
 	cmd.Flags().StringVar(&extra.cbom, "cbom", "", "also write a CycloneDX 1.7 CBOM here")
 	cmd.Flags().StringVar(&extra.md, "md", "", "also write a Markdown summary (worst 20 endpoints) here (- for stdout)")
+	cmd.Flags().StringVar(&extra.csv, "csv", "", "also write one CSV row per endpoint here (- for stdout)")
 	cmd.Flags().SetNormalizeFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {
 		if name == "html" {
 			name = "out"
@@ -263,7 +264,7 @@ Exit codes: 0 no endpoint fails the cutoff, 1 a target could not be probed,
 }
 
 // extraOutputs are optional side outputs shared by probe and audit-2027.
-type extraOutputs struct{ cbom, html, md string }
+type extraOutputs struct{ cbom, html, md, csv string }
 
 func (e extraOutputs) write(cmd *cobra.Command, rep probe.Report) error {
 	if e.cbom != "" {
@@ -278,6 +279,11 @@ func (e extraOutputs) write(cmd *cobra.Command, rep probe.Report) error {
 	}
 	if e.md != "" {
 		if err := writeTo(e.md, cmd.OutOrStdout(), func(w io.Writer) error { return report.WriteMarkdown(w, rep) }); err != nil {
+			return err
+		}
+	}
+	if e.csv != "" {
+		if err := writeTo(e.csv, cmd.OutOrStdout(), func(w io.Writer) error { return report.WriteCSV(w, rep) }); err != nil {
 			return err
 		}
 	}
