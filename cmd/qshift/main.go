@@ -55,7 +55,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newProbeCmd(), newAudit2027Cmd(), newScanCmd(), newCorrelateCmd(), newPlanCmd(), newVersionCmd())
+	root.AddCommand(newProbeCmd(), newAudit2027Cmd(), newScanCmd(), newCorrelateCmd(), newPlanCmd(), newDiscoverCmd(), newDiffCmd(), newVersionCmd())
 	return root
 }
 
