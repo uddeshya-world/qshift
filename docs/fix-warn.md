@@ -34,7 +34,7 @@ Worked example for a 90-day certificate:
 - Cutoff: 2027-03-15 minus 90 days = 2026-12-15.
 - A 90-day certificate issued on or after 2026-12-15 is still valid on 2027-03-15. If a P-256 CA issued it, Chrome rejects it.
 
-Today is 2026-12-27. The cutoff for a 90-day certificate passed on 2026-12-15. A 90-day certificate renewed now from a P-256 intermediate outlives the cutoff. It turns a WARN into a FAIL on the next probe.
+The cutoff for a 90-day certificate was 2026-12-15. From that date, every 90-day certificate renewed from a P-256 intermediate outlives the cutoff. Such a renewal turns a WARN into a FAIL on the next probe.
 
 A shorter-lived certificate has a later cutoff, but you still cannot rely on the P-256 CA past 2027-03-15. The fix is a different chain, not different timing.
 
@@ -60,7 +60,7 @@ Save each certificate block and run `openssl x509 -noout -text` on it. The `Publ
 
 ### (b) Choose a CA chain
 
-I confirmed only one CA's published hierarchy.
+This guide describes only CAs whose published hierarchy could be confirmed on the CA's own pages.
 
 **Let's Encrypt.** The [Let's Encrypt certificates page](https://letsencrypt.org/certificates/) lists these active intermediates:
 
@@ -69,13 +69,13 @@ I confirmed only one CA's published hierarchy.
 | YE1, YE2 | ECDSA P-384 | Root YE |
 | YR1, YR2 | RSA 2048 | Root YR |
 
-Its backup intermediates are YE3 (ECDSA P-384) and YR3 (RSA 2048). The retired E5 to E9 are ECDSA P-384, and the retired R10 to R14 are RSA 2048. The page lists no P-256 CA key. The page also says:
+Its backup intermediates are YE3 (ECDSA P-384) and YR3 (RSA 2048). The retired E5 to E9 are ECDSA P-384, and the retired R10 to R14 are RSA 2048. The page lists no P-256 CA key. The 2027-03-15 rule covers P-256 CA keys only, so a chain through an RSA 2048 intermediate such as YR1 gets PASS from qshift. The page also says:
 
 - An ECDSA leaf is issued from the ECDSA intermediates (YE1, YE2). An RSA leaf is issued from the RSA intermediates (YR1, YR2). So your leaf key type decides which intermediate family signs it.
 - The default chains for YE1, YE2, YR1 and YR2 end at ISRG Root X1. Alternate chains end at ISRG Root X2 or at Root YE or Root YR.
 - Chains ending at X1 are the largest but the most compatible with older clients. Chains ending at X2 are smaller but need a trust store updated around 2022 or later. Chains ending at Root YE or Root YR are not expected to work with major trust stores yet.
 
-**Google Trust Services and Sectigo.** I could not confirm their intermediate key types from their own pages, so this guide makes no claim about them. Read your CA's own hierarchy page, or ask the CA, and look for the key type of each intermediate.
+**Google Trust Services and Sectigo.** Their intermediate key types could not be confirmed from their own pages, so this guide makes no claim about them. Read your CA's own hierarchy page, or ask the CA, and look for the key type of each intermediate.
 
 ### (c) How an ACME client picks a chain
 
@@ -94,7 +94,7 @@ After any change, probe the endpoint (next section). Do not trust the config alo
 
 ### (d) Managed platforms
 
-If a cloud or CDN issues your certificates, check that provider's documentation for the CA and chain it uses. I did not confirm any provider's page, so this guide links none. If the provider offers no chain choice, open a support case and cite the Chrome date.
+If a cloud or CDN issues your certificates, check that provider's documentation for the CA and chain it uses. This guide links no provider pages, because none were confirmed. If the provider offers no chain choice, open a support case and cite the Chrome date.
 
 ## Confirm the fix with qshift
 
@@ -126,7 +126,7 @@ Exit codes for `audit-2027`:
 | 1 | A target could not be probed. |
 | 2 | At least one endpoint is a FAIL: Chrome will reject it. |
 
-WARN alone does not change the exit code of `audit-2027`. If a pipeline must stop on WARN, use `qshift probe --strict`.
+WARN alone does not change the exit code of `audit-2027`. If a pipeline must stop on WARN, use the GitHub Action with `fail-on: warn` (see [ci.md](ci.md)), or `qshift probe --strict --check-pqc-hybrid=false`. Without `--check-pqc-hybrid=false`, `probe` also exits 2 when an endpoint accepts no hybrid post-quantum group.
 
 (qshift 0.2.0 and later also write Markdown with `--md`.)
 
