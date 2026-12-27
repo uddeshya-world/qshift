@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strconv"
 
+	"github.com/uddeshya-world/qshift/internal/cbomin"
 	"github.com/uddeshya-world/qshift/internal/correlate"
 	"github.com/uddeshya-world/qshift/internal/discovery/files"
 	"github.com/uddeshya-world/qshift/internal/discovery/probe"
@@ -38,8 +39,12 @@ type Asset struct {
 	Usage     string
 
 	QuantumVulnerable bool
-	P256CA, P256Root  bool
-	Ep                *EndpointFacts
+	// Code findings (KindCode): Role is key-exchange or signature ("" when the
+	// source CBOM did not say); Jose marks a JWS/JWT/JOSE use.
+	Role             string
+	Jose             bool
+	P256CA, P256Root bool
+	Ep               *EndpointFacts
 
 	Reachability reachability.Reachability
 	Evidence     []Evidence
@@ -56,6 +61,9 @@ type Asset struct {
 func (a *Asset) Name() string {
 	if a.Kind == KindEndpoint {
 		return a.Target
+	}
+	if a.Kind == KindCode && a.Path == "" {
+		return "code:" + a.Algorithm
 	}
 	if a.Line > 0 {
 		return a.Path + ":" + strconv.Itoa(a.Line)
@@ -136,6 +144,23 @@ func BuildAssets(rep correlate.Report) []*Asset {
 			a.RuleID = u.Rules[0]
 		}
 		fromDetail(a, u.Detail)
+	}
+	// Code findings: one asset per source location (or one with no location).
+	// They are REACHABLE_STATIC and carry no endpoint evidence.
+	for _, c := range rep.CodeAssets {
+		name := c.Name
+		if name == "" {
+			name = c.Family
+		}
+		locs := c.Occurrences
+		if len(locs) == 0 {
+			locs = []cbomin.Occurrence{{}}
+		}
+		for _, o := range locs {
+			id := "code|" + c.Ref + "|" + o.Path + "|" + strconv.Itoa(o.Line) + "|" + strconv.Itoa(o.Offset)
+			add(&Asset{ID: id, Kind: KindCode, Path: o.Path, Line: o.Line, Algorithm: name, Role: c.Role, Jose: c.Jose,
+				QuantumVulnerable: c.QuantumVulnerable, Reachability: reachability.ReachableStatic})
+		}
 	}
 	sort.Strings(order)
 	out := make([]*Asset, 0, len(order))

@@ -379,6 +379,7 @@ text or JSON report); the exit code is unchanged.`,
 func newCorrelateCmd() *cobra.Command {
 	var (
 		probePath, scanPath, cbomPath string
+		cbomIn                        []string
 		asJSON                        bool
 	)
 	cmd := &cobra.Command{
@@ -411,7 +412,14 @@ the same file are listed with an "outer-level" note.
 Reachability: a high match makes the scanned asset REACHABLE_PRODUCTION; every
 other scanned asset, including hostname-only matches, is UNKNOWN.
 
---cbom writes one CycloneDX 1.7 CBOM merging the probe and scan components,
+--cbom-in FILE (repeatable) adds the source-code crypto findings of a CBOM
+written by CBOMkit / PQCA sonar-cryptography (CycloneDX 1.6 or 1.7). They appear
+as codeAssets with reachability REACHABLE_STATIC: found in source, never
+observed at runtime. No rule ties them to an endpoint, so none is guessed.
+"qshift plan" scores them from the correlate JSON.
+
+--cbom writes one CycloneDX 1.7 CBOM merging the probe and scan components (and
+the --cbom-in assets, with their source locations as evidence.occurrences),
 with qshift:reachability and qshift:correlation properties on scan-derived
 components. TLS configuration findings are reported here but not in the CBOM.
 
@@ -419,7 +427,8 @@ Exit codes: 0 done, 1 an input is unreadable or not a probe/scan report.
 Whether anything matched does not change the exit code.`,
 		Example: `  qshift probe -o probe.json example.com:443 && qshift scan ./deploy --json > scan.json
   qshift correlate --probe probe.json --scan scan.json
-  qshift correlate --probe probe.json --scan scan.json --json --cbom cbom.json`,
+  qshift correlate --probe probe.json --scan scan.json --json --cbom cbom.json
+  qshift correlate --probe probe.json --scan scan.json --cbom-in code.cbom.json --json > correlated.json`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if probePath == "" || scanPath == "" {
@@ -434,6 +443,14 @@ Whether anything matched does not change the exit code.`,
 				return err
 			}
 			rep := correlate.Correlate(pr, sr)
+			code, warns, err := correlate.LoadCode(cbomIn)
+			if err != nil {
+				return err
+			}
+			for _, w := range warns {
+				fmt.Fprintln(cmd.ErrOrStderr(), "warning:", w)
+			}
+			rep = correlate.WithCode(rep, code)
 			if cbomPath != "-" {
 				if asJSON {
 					err = rep.WriteJSON(cmd.OutOrStdout())
@@ -445,7 +462,7 @@ Whether anything matched does not change the exit code.`,
 				}
 			}
 			if cbomPath != "" {
-				doc := cbom.FromCorrelation(pr, sr, rep.Annotations())
+				doc := cbom.AddCode(cbom.FromCorrelation(pr, sr, rep.Annotations()), rep.CodeAssets)
 				return writeTo(cbomPath, cmd.OutOrStdout(), doc.WriteJSON)
 			}
 			return nil
@@ -453,6 +470,7 @@ Whether anything matched does not change the exit code.`,
 	}
 	cmd.Flags().StringVar(&probePath, "probe", "", "probe report (qshift probe -o FILE or audit-2027 --json FILE)")
 	cmd.Flags().StringVar(&scanPath, "scan", "", "scan report (qshift scan --json)")
+	cmd.Flags().StringArrayVar(&cbomIn, "cbom-in", nil, "CBOM from CBOMkit / sonar-cryptography to ingest as code assets (CycloneDX 1.6 or 1.7; repeatable)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "write the correlation report as JSON on stdout instead of a table")
 	cmd.Flags().StringVar(&cbomPath, "cbom", "", "write a merged CycloneDX 1.7 CBOM here (- for stdout, which replaces the report)")
 	return cmd

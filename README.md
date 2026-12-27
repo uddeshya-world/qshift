@@ -120,9 +120,21 @@ qshift correlate --probe probe.json --scan scan.json [--json] [--cbom merged.jso
 
 A hostname match also lists the TLS configuration findings in the same nginx `server` block, Apache `VirtualHost`, Ingress object or Terraform resource (for example `api.example.com:443` to `k8s/ingress.yaml:7`, `ELBSecurityPolicy-2016-08`). Settings from an enclosing level of the same file (nginx `http`, Apache server config) stay medium and are listed, only alongside a hostname match, with the note `outer-level setting; may be overridden in the block`. An Ingress's `secretName` links the host to the certificate in that Secret when both are in the scan and the namespaces agree. Includes are not followed.
 
-Reachability uses the single enum `REACHABLE_PRODUCTION | REACHABLE_STATIC | DORMANT_LIBRARY | UNKNOWN`. A high match makes the scanned asset `REACHABLE_PRODUCTION`; everything else, including hostname-only matches and unmatched assets, is `UNKNOWN`. `REACHABLE_STATIC` and `DORMANT_LIBRARY` are reserved for code-level analysis and are not produced yet.
+Reachability uses the single enum `REACHABLE_PRODUCTION | REACHABLE_STATIC | DORMANT_LIBRARY | UNKNOWN`. A high match makes the scanned asset `REACHABLE_PRODUCTION`; everything else, including hostname-only matches and unmatched assets, is `UNKNOWN`. `REACHABLE_STATIC` is produced only for code findings ingested with `--cbom-in` (see below); `DORMANT_LIBRARY` is not produced yet.
 
 `--json` prints one entry per endpoint (target, Mar-2027 status, hybrid support, correlations with `path`, `line`, `kind`, `rules`, `match`, `confidence`, `reachability`), the unmatched scan assets and a summary. Output is sorted and carries no timestamp beyond the probe report's own. `--cbom` writes one CycloneDX 1.7 BOM merging the probe and scan components, deduplicated by `bom-ref`; scan-derived components get `qshift:reachability` and one `qshift:correlation` property per matching endpoint (`cert-sha256 api.example.com:443`). Configuration findings stay out of the CBOM. Exit codes: `0` done (matching nothing is not an error), `1` an input is missing or not a probe/scan report.
+
+## Code findings from CBOMkit
+qshift does not scan Java, Python or Go source itself. [CBOMkit](https://github.com/cbomkit/cbomkit) and [sonar-cryptography](https://github.com/cbomkit/sonar-cryptography) (PQCA, Apache-2.0) do, and write a CycloneDX CBOM. How to run them is in their documentation; qshift reads the CBOM they produce.
+```sh
+qshift correlate --probe probe.json --scan scan.json --cbom-in code.cbom.json [--cbom-in other.json] --json > correlated.json
+qshift plan --correlate correlated.json
+```
+`--cbom-in` is repeatable and accepts CycloneDX 1.6 and 1.7. For each algorithm asset qshift keeps the name, primitive, algorithm family, parameter set, curve, OID and security levels exactly as the file states them, plus every `evidence.occurrences` location (file, line, offset); a property the file does not have stays empty. Key size is taken from a related-crypto-material asset that points at the algorithm. Certificates, protocols and unknown asset types are skipped, and a repeated `bom-ref` keeps the first component and prints a warning on stderr.
+
+Classification follows the rules qshift uses for its own assets: RSA, ECDSA, ECDH, DH, DSA, EdDSA and X25519 are quantum-vulnerable; ML-KEM, ML-DSA and SLH-DSA are not; hashes and AES (AES-128 included) are never flagged. The report lists these as `codeAssets` with reachability `REACHABLE_STATIC`: found in source, with no evidence that anything runs. qshift has no rule that ties a source finding to a served endpoint, so none is guessed and `REACHABLE_PRODUCTION` is never set for them.
+
+`qshift plan` scores each quantum-vulnerable code finding per source location with the usual formula: key exchange, KEM and public-key encryption go to the near-term track (QV 100), signatures to the long-term track (QV 60). A JWT/JOSE signature (a JWS algorithm id such as `RS256`, or an occurrence whose API signature names JWT/JOSE) gets "agility wrapper only", because JOSE has no standardized ML-DSA algorithm yet. With `--cbom`, the ingested assets are written into qshift's CycloneDX 1.7 CBOM with `evidence.occurrences`; a value outside the 1.7 enums (a free-text 1.6 curve, the 1.6 family `RSA`) is left out of the CBOM and stays in the JSON.
 
 ## Plan the migration
 ```sh

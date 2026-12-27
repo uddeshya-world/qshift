@@ -1,0 +1,19 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "metadata": { "properties": [ { "name": "qshift:synthetic", "value": "true" } ] },
+  "components": [
+    { "type": "cryptographic-asset", "name": "RSA", "cryptoProperties": { "assetType": "algorithm" } },
+    { "type": "cryptographic-asset", "bom-ref": "dh", "name": "DH",
+      "evidence": { "occurrences": [ { "location": "k.go" } ] },
+      "cryptoProperties": { "assetType": "algorithm", "algorithmProperties": { "primitive": "key-agree", "algorithmFamily": "DH", "parameterSetIdentifier": "2048" } } },
+    { "type": "cryptographic-asset", "bom-ref": "ec", "name": "ECDSA-P256",
+      "cryptoProperties": { "assetType": "algorithm", "oid": "1.2.840.10045.4.3.2",
+        "algorithmProperties": { "primitive": "signature", "algorithmFamily": "ECDSA", "ellipticCurve": "nist/P-256", "classicalSecurityLevel": 128 } } },
+    { "type": "cryptographic-asset", "bom-ref": "parent", "name": "container",
+      "cryptoProperties": { "assetType": "algorithm", "algorithmProperties": { "primitive": "unknown" } },
+      "components": [
+        { "type": "cryptographic-asset", "bom-ref": "nested", "name": "SLH-DSA-SHA2-128s",
+          "cryptoProperties": { "assetType": "algorithm", "algorithmProperties": { "primitive": "signature", "algorithmFamily": "SLH-DSA" } } } ] }
+  ]
+}
