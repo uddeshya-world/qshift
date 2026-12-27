@@ -23,6 +23,7 @@ import (
 	"github.com/uddeshya-world/qshift/internal/discovery/probe"
 	"github.com/uddeshya-world/qshift/internal/planner"
 	"github.com/uddeshya-world/qshift/internal/report"
+	"github.com/uddeshya-world/qshift/internal/sarif"
 	"github.com/uddeshya-world/qshift/internal/truststore"
 )
 
@@ -292,8 +293,9 @@ func (e extraOutputs) write(cmd *cobra.Command, rep probe.Report) error {
 
 func newScanCmd() *cobra.Command {
 	var (
-		asJSON   bool
-		cbomPath string
+		asJSON    bool
+		cbomPath  string
+		sarifPath string
 	)
 	cmd := &cobra.Command{
 		Use:   "scan [path ...]",
@@ -324,10 +326,15 @@ never read.
 Exit codes (same convention as probe): 0 nothing to act on, 1 a path could not
 be read (runtime error), 2 at least one P-256 CA certificate was found (on disk
 or in a Kubernetes TLS Secret). TLS configuration and IaC findings do not
-change the exit code.`,
+change the exit code.
+
+--sarif FILE also writes the TLS configuration, IaC and P-256 CA findings as
+SARIF 2.1.0 for GitHub code scanning (- writes SARIF to stdout instead of the
+text or JSON report); the exit code is unchanged.`,
 		Example: `  qshift scan
   qshift scan ./deploy /etc/ssl --json
-  qshift scan . --cbom cbom.json`,
+  qshift scan . --cbom cbom.json
+  qshift scan . --sarif qshift.sarif`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
 				args = []string{"."}
@@ -336,13 +343,20 @@ change the exit code.`,
 			if err != nil {
 				return err
 			}
-			if asJSON {
-				err = rep.WriteJSON(cmd.OutOrStdout())
-			} else {
-				err = rep.WriteText(cmd.OutOrStdout())
+			if sarifPath != "-" {
+				if asJSON {
+					err = rep.WriteJSON(cmd.OutOrStdout())
+				} else {
+					err = rep.WriteText(cmd.OutOrStdout())
+				}
+				if err != nil {
+					return err
+				}
 			}
-			if err != nil {
-				return err
+			if sarifPath != "" {
+				if err := writeTo(sarifPath, cmd.OutOrStdout(), sarif.FromScan(rep).WriteJSON); err != nil {
+					return err
+				}
 			}
 			if cbomPath != "" {
 				doc := cbom.FromScan(rep, time.Now())
@@ -358,6 +372,7 @@ change the exit code.`,
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "write the report as JSON on stdout instead of a table")
 	cmd.Flags().StringVar(&cbomPath, "cbom", "", "also write a CycloneDX 1.7 CBOM here (- for stdout)")
+	cmd.Flags().StringVar(&sarifPath, "sarif", "", "also write SARIF 2.1.0 here for GitHub code scanning (- for stdout)")
 	return cmd
 }
 
