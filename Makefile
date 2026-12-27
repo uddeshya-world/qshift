@@ -6,7 +6,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 BIN     := bin/qshift
 STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
 
-.PHONY: build test lint smoke interop update-chrome-roots
+.PHONY: build test lint smoke interop update-chrome-roots site-sample
 
 build: ## static, CGO-free binary
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/qshift
@@ -28,6 +28,10 @@ interop:
 smoke: build
 	@mkdir -p dist
 	./$(BIN) audit-2027 --domains testdata/smoke-domains.txt -o dist/smoke-scorecard.html --json dist/smoke-probe.json || test $$? -eq 2
+
+# Regenerate the landing page's sample scorecard from a local test lab (loopback only).
+site-sample: build
+	go run ./tools/samplelab -qshift $(BIN) -out site/sample-scorecard.html
 
 # Refresh the embedded Chrome Root Store from Chromium source (network).
 CRS_URL := https://chromium.googlesource.com/chromium/src/+/main/net/data/ssl/chrome_root_store

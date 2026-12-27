@@ -31,3 +31,11 @@ copied into this repository.
 
 The list matches `go version -m` of the release binary. Test-only modules (the
 CycloneDX JSON-schema validator) are not linked into it.
+
+## Landing page font
+
+`site/fonts/bricolage-grotesque-latin.woff2` is Bricolage Grotesque
+(Copyright 2022 The Bricolage Grotesque Project Authors,
+https://github.com/ateliertriay/bricolage), used unmodified under the SIL Open
+Font License 1.1 (`site/fonts/OFL.txt`). It is part of the landing page only,
+not the binary.

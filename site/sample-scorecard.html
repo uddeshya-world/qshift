@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>March 2027 PQC readiness · qshift</title>
+<style>
+:root{
+  --bg:#f7f7f5;--panel:#fff;--ink:#17181a;--muted:#5d6168;--line:#e3e3df;
+  --fail:#b42318;--fail-bg:#fdecea;--warn:#8a5a00;--warn-bg:#fdf3dc;
+  --pass:#1d6b3a;--pass-bg:#e5f4ea;--unk:#4b5563;--unk-bg:#eef0f2;--accent:#2f4fd8;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121315;--panel:#1b1c1f;--ink:#ececec;--muted:#a1a5ad;--line:#2c2e33;
+  --fail:#ff8a80;--fail-bg:#3a1d1b;--warn:#f5c26b;--warn-bg:#352a14;
+  --pass:#7fd49b;--pass-bg:#16301f;--unk:#c3c7cf;--unk-bg:#26282d;--accent:#8ea2ff;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:40px 24px 64px}
+header .eyebrow{font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:30px;line-height:1.2;margin:10px 0 6px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:28px 0}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.tile .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.tile .v{font-size:28px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .n{font-size:13px;color:var(--muted)}
+.tile.fail .v{color:var(--fail)} .tile.warn .v{color:var(--warn)} .tile.pass .v{color:var(--pass)}
+h2{font-size:17px;margin:36px 0 12px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+tr:last-child td{border-bottom:0}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.host{font:600 14px var(--mono);word-break:break-all}
+.badge{display:inline-block;font:600 12px/1 var(--mono);padding:5px 8px;border-radius:6px;white-space:nowrap}
+.b-fail{color:var(--fail);background:var(--fail-bg)} .b-warn{color:var(--warn);background:var(--warn-bg)}
+.b-pass{color:var(--pass);background:var(--pass-bg)} .b-unknown,.b-error{color:var(--unk);background:var(--unk-bg)}
+.mono{font-family:var(--mono);font-size:13px}
+.muted{color:var(--muted)}
+details{margin-top:6px} summary{cursor:pointer;color:var(--accent);font-size:13px}
+.why{margin:6px 0 0;padding-left:18px;font-size:13.5px}
+.chain{margin-top:8px;font-size:13px}
+.chain div{padding:3px 0;border-top:1px dashed var(--line)}
+.p256{color:var(--fail);font-weight:600}
+footer{margin-top:40px;font-size:13px;color:var(--muted)}
+footer li{margin:4px 0}
+a{color:var(--accent)}
+@media print{body{background:#fff} details{display:block} summary{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">qshift · March 2027 PQC readiness</div>
+  <h1>1 of 6 endpoints will be rejected by Chrome on 15 Mar 2027</h1>
+  <p class="sub">77 days until Chrome stops trusting ECDSA P-256 CA keys (15 Mar 2027). Generated 27 Dec 2026 · 6 targets.</p>
+</header>
+
+<section class="tiles" aria-label="Summary">
+  <div class="tile fail"><div class="k">Will break in Chrome</div><div class="v">1</div><div class="n">P-256 CA, cert valid past cutoff</div></div>
+  <div class="tile warn"><div class="k">Renewal at risk</div><div class="v">1</div><div class="n">P-256 CA in chain</div></div>
+  <div class="tile pass"><div class="k">Clear of cutoff</div><div class="v">3</div><div class="n">1 unverified · 0 unreachable</div></div>
+  <div class="tile"><div class="k">Hybrid PQ key exchange</div><div class="v">67%</div><div class="n">4 of 6 accept ML-KEM hybrids</div></div>
+  <div class="tile fail"><div class="k">PQ ClientHello breaks</div><div class="v">1</div><div class="n">classical works, PQ fails</div></div>
+</section>
+
+<h2>Endpoints</h2>
+<table>
+  <thead><tr>
+    <th>Endpoint</th><th>Chrome 2027-03-15</th><th>Hybrid PQ groups</th><th>Negotiated</th><th>ClientHello</th><th>Cert expires</th>
+  </tr></thead>
+  <tbody>
+  <tr>
+    <td><span class="host">checkout.lab.localhost:8443</span>
+      <details><summary>Why · chain</summary>
+        <ul class="why"><li>every trusted path contains a P-256 CA key and the current certificate is valid until 2027-12-27, after the 2027-03-15 cutoff: Chrome will reject this site before the certificate expires</li><li>a 365-day renewal issued by this CA on or after 2026-03-15 will still be valid on 2027-03-15 and fail in Chrome</li><li>the root itself has a P-256 key: Windows removes trust in P-256 roots on 2027-02-23, earlier than Chrome and Edge, so clients using the Windows trust store fail first</li><li>the site certificate&#39;s own key is ECDSA P-256; that is not affected, because Chrome&#39;s rule covers CA keys only</li><li><strong>Fix:</strong> reissue from a CA chain whose root and intermediates use ECDSA P-384 or RSA-3072&#43; keys (leaf key may stay P-256).</li>
+        </ul>
+        <div class="chain">
+          <div class="mono"><span class="muted">leaf</span> checkout.lab.localhost · <span class="">ECDSA-P256</span> · until 2027-12-27 · <span class="muted">c16d7a9bdbc2d41b</span></div>
+          <div class="mono"><span class="muted">ca1</span> Lab P-256 Issuing CA · <span class="p256">ECDSA-P256</span> · until 2036-12-24 · <span class="muted">fc780eee10e46968</span></div>
+          <div class="mono"><span class="muted">root</span> Lab P-256 Root · <span class="p256">ECDSA-P256</span> <span class="muted">(trust store)</span></div>
+        </div>
+      </details>
+    </td>
+    <td><span class="badge b-fail">FAIL</span></td>
+    <td class="mono">X25519MLKEM768<br>SecP256r1MLKEM768<br>SecP384r1MLKEM1024</td>
+    <td class="mono">TLS 1.3<br>X25519MLKEM768</td>
+    <td class="num mono">1548 B<br><span class="muted">320 B classical</span></td>
+    <td class="num">2027-12-27<br><span class="muted">same-CA renewals<br>after 2026-03-15 fail</span></td>
+  </tr>
+  <tr>
+    <td><span class="host">edge.lab.localhost:9443</span>
+      <details><summary>Why · chain</summary>
+        <ul class="why"><li>no CA certificate on any trusted path uses a P-256 key</li><li>the site certificate&#39;s own key is ECDSA P-256; that is not affected, because Chrome&#39;s rule covers CA keys only</li><li>A classical ClientHello succeeds but the larger post-quantum one fails (read tcp 127.0.0.1:65523-&gt;127.0.0.1:9443: read: connection reset by peer). Chrome sends the larger one by default. Check for middleboxes or servers that mishandle a ClientHello split across TCP segments.</li>
+        </ul>
+        <div class="chain">
+          <div class="mono"><span class="muted">leaf</span> edge.lab.localhost · <span class="">ECDSA-P256</span> · until 2027-12-27 · <span class="muted">33ef3f1efd333e6c</span></div>
+          <div class="mono"><span class="muted">ca1</span> Lab P-384 Issuing CA · <span class="">ECDSA-P384</span> · until 2036-12-24 · <span class="muted">8d5c9baa6f23e5aa</span></div>
+          <div class="mono"><span class="muted">root</span> Lab P-384 Root · <span class="">ECDSA-P384</span> <span class="muted">(trust store)</span></div>
+        </div>
+      </details>
+    </td>
+    <td><span class="badge b-pass">PASS</span></td>
+    <td class="mono"><span class="muted">none</span><br><span class="badge b-fail">PQ HELLO FAILS</span></td>
+    <td class="mono">TLS 1.3<br>X25519</td>
+    <td class="num mono">1544 B<br><span class="muted">316 B classical</span></td>
+    <td class="num">2027-12-27</td>
+  </tr>
+  <tr>
+    <td><span class="host">login.lab.localhost:8443</span>
+      <details><summary>Why · chain</summary>
+        <ul class="why"><li>every trusted path contains a P-256 CA key; the current certificate expires 2027-02-22, before the cutoff, so its renewal must not come from the same CA</li><li>a 90-day renewal issued by this CA on or after 2026-12-15 will still be valid on 2027-03-15 and fail in Chrome</li><li>the root itself has a P-256 key: Windows removes trust in P-256 roots on 2027-02-23, earlier than Chrome and Edge, so clients using the Windows trust store fail first</li><li>the site certificate&#39;s own key is ECDSA P-256; that is not affected, because Chrome&#39;s rule covers CA keys only</li><li><strong>Fix:</strong> reissue from a CA chain whose root and intermediates use ECDSA P-384 or RSA-3072&#43; keys (leaf key may stay P-256).</li>
+        </ul>
+        <div class="chain">
+          <div class="mono"><span class="muted">leaf</span> login.lab.localhost · <span class="">ECDSA-P256</span> · until 2027-02-22 · <span class="muted">24c156377c4fff1b</span></div>
+          <div class="mono"><span class="muted">ca1</span> Lab P-256 Issuing CA · <span class="p256">ECDSA-P256</span> · until 2036-12-24 · <span class="muted">fc780eee10e46968</span></div>
+          <div class="mono"><span class="muted">root</span> Lab P-256 Root · <span class="p256">ECDSA-P256</span> <span class="muted">(trust store)</span></div>
+        </div>
+      </details>
+    </td>
+    <td><span class="badge b-warn">WARN</span></td>
+    <td class="mono">X25519MLKEM768<br>SecP256r1MLKEM768<br>SecP384r1MLKEM1024</td>
+    <td class="mono">TLS 1.3<br>X25519MLKEM768</td>
+    <td class="num mono">1545 B<br><span class="muted">317 B classical</span></td>
+    <td class="num">2027-02-22<br><span class="muted">same-CA renewals<br>after 2026-12-15 fail</span></td>
+  </tr>
+  <tr>
+    <td><span class="host">intranet.lab.localhost:8443</span>
+      <details><summary>Why · chain</summary>
+        <ul class="why"><li>chain did not verify against the trust store: x509: certificate signed by unknown authority</li>
+        </ul>
+        <div class="chain">
+          <div class="mono"><span class="muted">leaf</span> intranet.lab.localhost · <span class="">ECDSA-P256</span> · until 2027-12-27 · <span class="muted">483dd1548e010ec1</span></div>
+          <div class="mono"><span class="muted">ca1</span> Unlisted Private Root · <span class="">ECDSA-P384</span> · until 2036-12-24 · <span class="muted">29e55a75b1e8a2be</span></div><div class="mono muted">verify: x509: certificate signed by unknown authority</div>
+        </div>
+      </details>
+    </td>
+    <td><span class="badge b-unknown">UNKNOWN</span></td>
+    <td class="mono">X25519MLKEM768<br>SecP256r1MLKEM768<br>SecP384r1MLKEM1024</td>
+    <td class="mono">TLS 1.3<br>X25519MLKEM768</td>
+    <td class="num mono">1548 B<br><span class="muted">320 B classical</span></td>
+    <td class="num">2027-12-27</td>
+  </tr>
+  <tr>
+    <td><span class="host">api.lab.localhost:8443</span>
+      <details><summary>Why · chain</summary>
+        <ul class="why"><li>no CA certificate on any trusted path uses a P-256 key</li>
+        </ul>
+        <div class="chain">
+          <div class="mono"><span class="muted">leaf</span> api.lab.localhost · <span class="">RSA-2048</span> · until 2027-12-27 · <span class="muted">bf1d5f2144344afb</span></div>
+          <div class="mono"><span class="muted">ca1</span> Lab RSA-3072 Issuing CA · <span class="">RSA-3072</span> · until 2036-12-24 · <span class="muted">59ce742e11ba63a7</span></div>
+          <div class="mono"><span class="muted">root</span> Lab RSA-3072 Root · <span class="">RSA-3072</span> <span class="muted">(trust store)</span></div>
+        </div>
+      </details>
+    </td>
+    <td><span class="badge b-pass">PASS</span></td>
+    <td class="mono"><span class="muted">none</span></td>
+    <td class="mono">TLS 1.3<br>X25519</td>
+    <td class="num mono">1543 B<br><span class="muted">315 B classical</span></td>
+    <td class="num">2027-12-27</td>
+  </tr>
+  <tr>
+    <td><span class="host">www.lab.localhost:8443</span>
+      <details><summary>Why · chain</summary>
+        <ul class="why"><li>no CA certificate on any trusted path uses a P-256 key</li><li>the site certificate&#39;s own key is ECDSA P-256; that is not affected, because Chrome&#39;s rule covers CA keys only</li>
+        </ul>
+        <div class="chain">
+          <div class="mono"><span class="muted">leaf</span> www.lab.localhost · <span class="">ECDSA-P256</span> · until 2027-12-27 · <span class="muted">c8c7698e06b61a4a</span></div>
+          <div class="mono"><span class="muted">ca1</span> Lab P-384 Issuing CA · <span class="">ECDSA-P384</span> · until 2036-12-24 · <span class="muted">8d5c9baa6f23e5aa</span></div>
+          <div class="mono"><span class="muted">root</span> Lab P-384 Root · <span class="">ECDSA-P384</span> <span class="muted">(trust store)</span></div>
+        </div>
+      </details>
+    </td>
+    <td><span class="badge b-pass">PASS</span></td>
+    <td class="mono">X25519MLKEM768<br>SecP256r1MLKEM768<br>SecP384r1MLKEM1024</td>
+    <td class="mono">TLS 1.3<br>X25519MLKEM768</td>
+    <td class="num mono">1543 B<br><span class="muted">315 B classical</span></td>
+    <td class="num">2027-12-27</td>
+  </tr>
+  </tbody>
+</table>
+
+<footer>
+  <strong>Method.</strong>
+  <ul>
+    <li>Each endpoint gets standard TLS handshakes: one with a classical ClientHello, one with Go's default post-quantum ClientHello, and one per hybrid group (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024). No application data is sent.</li>
+    <li><strong>FAIL</strong>: every trusted path contains a CA certificate with an ECDSA P-256 key, and the current certificate is still valid on 15 Mar 2027, or Chrome already rejects it because the root's term limit has passed. <strong>WARN</strong>: a P-256 CA is involved but the current certificate expires first, or a clean alternative path exists. <strong>UNKNOWN</strong>: the chain did not verify against the trust store used.</li>
+    <li>Trust store: custom bundle /var/folders/t5/n68fy2m90zg6g88m6vr_3lbw0000gn/T/samplelab-2952589799/roots.pem. It can differ from the Chrome Root Store; the rule applies only to chains ending in a Chrome Root Store root, so private PKI is not affected.</li>
+    <li>Source: <a href="https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o">Chrome Root Program announcement</a> (checked 2026-12-10). Microsoft Edge applies the same rule on the same date; Windows removes trust in P-256 <em>root</em> certificates earlier, on 23 Feb 2027 (<a href="https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md">Microsoft Trusted Root Program</a>).</li>
+  </ul>
+  <p>qshift v0.2.0-dirty</p>
+</footer>
+</main>
+</body>
+</html>
