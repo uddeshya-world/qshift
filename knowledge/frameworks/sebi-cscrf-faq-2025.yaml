@@ -1,0 +1,18 @@
+id: SEBI-CSCRF-FAQ-2025
+issuer: "Securities and Exchange Board of India"
+title: "Frequently Asked Questions (FAQs) on Cybersecurity and Cyber Resilience Framework (CSCRF) for SEBI REs and Framework for Adoption of Cloud Services by SEBI REs"
+ref: "FAQs on circular SEBI/HO/ITD-1/ITD_CSC_EXT/P/CIR/2024/113 (no separate circular number)"
+issued: 2025-06-11
+status: guidance
+url: https://www.sebi.gov.in/sebi_data/faqfiles/jun-2025/1749647139924.pdf
+checked: 2026-12-27
+controls:
+  - id: "FAQ 13"
+    quote: "The inventory shall describe what cryptography is used by which application for what purpose."
+    maps_to: [inventory]
+  - id: "FAQ 13"
+    quote: "The inventory shall include keys, certificates, algorithms, etc."
+    maps_to: [inventory, key-management, certificate-lifecycle]
+  - id: "FAQ 13"
+    quote: "Prioritization for PQC migration should be based on the risk assessment, criticality of the asset, sensitivity of the information it protects, and its exposure to potential threats."
+    maps_to: [pqc]

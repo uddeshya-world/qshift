@@ -1,0 +1,15 @@
+id: RBI-ITGRCA-2023
+issuer: "Reserve Bank of India"
+title: "Master Direction on Information Technology Governance, Risk, Controls and Assurance Practices"
+ref: "RBI/2023-24/107 DoS.CO.CSITEG/SEC.7/31.01.015/2023-24"
+issued: 2023-11-07
+status: in-force
+url: https://www.rbi.org.in/scripts/BS_ViewMasDirections.aspx?id=12562
+checked: 2026-12-27
+controls:
+  - id: "para 16"
+    quote: "The key length, algorithms, cipher suites and applicable protocols used in transmission channels, processing of data and authentication purpose shall be strong."
+    maps_to: [tls-config]
+  - id: "para 16"
+    quote: "REs shall adopt internationally accepted and published standards that are not deprecated/ demonstrated to be insecure/ vulnerable"
+    maps_to: [tls-config, crypto-agility]

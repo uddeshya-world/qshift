@@ -1,0 +1,18 @@
+id: IRDAI-ICSG-2026
+issuer: "Insurance Regulatory and Development Authority of India"
+title: "IRDAI Information and Cyber Security Guidelines, 2026"
+ref: "IRDAI/GA&HR/CIR/MISC/51/4/2026"
+issued: 2026-04-06
+status: in-force
+url: https://irdai.gov.in/en/document-detail?documentId=9189223
+checked: 2026-12-27
+controls:
+  - id: "Policy 2.12, 3.1 item 3"
+    quote: "Cryptographic controls shall be used for securing information that is confidential and restricted and transported by mobile or removable media devices or across communication lines;"
+    maps_to: [tls-config]
+  - id: "Policy 2.12, 3.2 item 1"
+    quote: "A policy on the use, protection and lifetime of cryptographic keys shall be developed and implemented through their whole lifecycle"
+    maps_to: [key-management]
+  - id: "Policy 2.12, 3.2 item 6"
+    quote: "Activation and deactivation dates for keys shall be defined so that the keys can only be used for the period of time defined in the associated key management policy."
+    maps_to: [key-management]
