@@ -156,6 +156,36 @@ func TestProbeSideOutputs(t *testing.T) {
 	}
 }
 
+func TestMarkdownFlagRegistered(t *testing.T) {
+	root := newRoot()
+	for _, name := range []string{"probe", "audit-2027"} {
+		c, _, err := root.Find([]string{name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Flags().Lookup("md") == nil {
+			t.Errorf("%s has no --md flag", name)
+		}
+	}
+}
+
+func TestMarkdownOutput(t *testing.T) {
+	good, bad, roots := fixture(t)
+	dir := t.TempDir()
+	md := filepath.Join(dir, "s.md")
+	if _, code := run(t, "audit-2027", "-q", "--roots", roots, "--md", md, "-o", filepath.Join(dir, "s.html"), good, bad); code != probe.ExitNonCompliant {
+		t.Fatalf("exit %d, want 2", code)
+	}
+	raw, err := os.ReadFile(md)
+	if err != nil || !strings.Contains(string(raw), "## Q-Shift March 2027 readiness") || !strings.Contains(string(raw), "| FAIL | 1 |") {
+		t.Errorf("markdown = %q, err %v", raw, err)
+	}
+	out, code := run(t, "probe", "-q", "--roots", roots, "--md", "-", "-o", filepath.Join(dir, "p.json"), good)
+	if code != 0 || !strings.Contains(out, "| Target | Verdict |") {
+		t.Errorf("probe --md - : exit %d, out %q", code, out)
+	}
+}
+
 func TestScanCommand(t *testing.T) {
 	dir := t.TempDir()
 	clean := filepath.Join(dir, "clean")

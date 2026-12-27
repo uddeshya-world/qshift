@@ -200,15 +200,16 @@ Exit codes: 0 compliant, 1 a target could not be probed, 2 non-compliant.`,
 	cmd.Flags().BoolVar(&pqcHybrid, "check-pqc-hybrid", true, "exit 2 if no hybrid PQC group is accepted or the PQ ClientHello breaks the handshake")
 	cmd.Flags().StringVar(&extra.cbom, "cbom", "", "also write a CycloneDX 1.7 CBOM here")
 	cmd.Flags().StringVar(&extra.html, "html", "", "also write the HTML scorecard here")
+	cmd.Flags().StringVar(&extra.md, "md", "", "also write a Markdown summary (worst 20 endpoints) here (- for stdout)")
 	return cmd
 }
 
 func newAudit2027Cmd() *cobra.Command {
 	var (
-		pf       probeFlags
-		out      string
-		jsonOut  string
-		cbomPath string
+		pf      probeFlags
+		out     string
+		jsonOut string
+		extra   extraOutputs
 	)
 	cmd := &cobra.Command{
 		Use:   "audit-2027 [domain ...]",
@@ -231,7 +232,7 @@ Exit codes: 0 no endpoint fails the cutoff, 1 a target could not be probed,
 					return err
 				}
 			}
-			if err := (extraOutputs{cbom: cbomPath}).write(cmd, rep); err != nil {
+			if err := extra.write(cmd, rep); err != nil {
 				return err
 			}
 			if err := writeTo(out, cmd.OutOrStdout(), func(w io.Writer) error { return report.WriteScorecard(w, rep) }); err != nil {
@@ -250,7 +251,8 @@ Exit codes: 0 no endpoint fails the cutoff, 1 a target could not be probed,
 	pf.register(cmd, "domains", "file with one domain, host:port or https:// URL per line")
 	cmd.Flags().StringVarP(&out, "out", "o", "qshift-2027-scorecard.html", "write the HTML scorecard here (- for stdout); alias --html")
 	cmd.Flags().StringVar(&jsonOut, "json", "", "also write probe.json here")
-	cmd.Flags().StringVar(&cbomPath, "cbom", "", "also write a CycloneDX 1.7 CBOM here")
+	cmd.Flags().StringVar(&extra.cbom, "cbom", "", "also write a CycloneDX 1.7 CBOM here")
+	cmd.Flags().StringVar(&extra.md, "md", "", "also write a Markdown summary (worst 20 endpoints) here (- for stdout)")
 	cmd.Flags().SetNormalizeFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {
 		if name == "html" {
 			name = "out"
@@ -261,7 +263,7 @@ Exit codes: 0 no endpoint fails the cutoff, 1 a target could not be probed,
 }
 
 // extraOutputs are optional side outputs shared by probe and audit-2027.
-type extraOutputs struct{ cbom, html string }
+type extraOutputs struct{ cbom, html, md string }
 
 func (e extraOutputs) write(cmd *cobra.Command, rep probe.Report) error {
 	if e.cbom != "" {
@@ -271,6 +273,11 @@ func (e extraOutputs) write(cmd *cobra.Command, rep probe.Report) error {
 	}
 	if e.html != "" {
 		if err := writeTo(e.html, cmd.OutOrStdout(), func(w io.Writer) error { return report.WriteScorecard(w, rep) }); err != nil {
+			return err
+		}
+	}
+	if e.md != "" {
+		if err := writeTo(e.md, cmd.OutOrStdout(), func(w io.Writer) error { return report.WriteMarkdown(w, rep) }); err != nil {
 			return err
 		}
 	}
