@@ -14,7 +14,8 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="wrap top">
+<header class="stage">
+<div class="wrap top">
   <a class="brand" href="./">qshift</a>
   <nav aria-label="Main">
     <ul>
@@ -24,12 +25,14 @@
       <li><a href="https://github.com/uddeshya-world/qshift">GitHub</a></li>
     </ul>
   </nav>
+</div>
 </header>
 
 <main id="main">
 
+<div class="stage hero-stage">
 <div class="wrap hero">
-  <div>
+  <div class="hero-copy">
     <h1><span class="lead">Chrome and Edge stop trusting P-256 CA keys on</span> <span class="date">15&nbsp;March 2027</span></h1>
     <p class="lede">qshift checks your TLS endpoints and tells you which ones will break, the date after which a renewal from the same CA fails, and which chains to reissue.</p>
     <div class="run">
@@ -46,34 +49,71 @@
     <p class="facts">Free and open source under Apache-2.0. One static binary. No account and no API key.</p>
   </div>
 
-  <figure class="chain" aria-labelledby="chain-cap">
-    <div class="chain-head">
-      <span class="host">checkout.lab.localhost</span>
-      <span class="verdict v-fail">FAIL</span>
+  <figure class="deck" aria-labelledby="deck-cap">
+    <div class="scene">
+      <div class="stack">
+        <div class="floor"></div>
+        <div class="shadow"></div>
+        <ol class="plates">
+          <li class="plate bad s0">
+            <span class="face"><span class="role">Root</span><span class="name">Lab P-256 Root</span><span class="key">ECDSA P-256 · distrusted</span></span>
+          </li>
+          <li class="plate bad s1">
+            <span class="face"><span class="role">Issuing CA</span><span class="name">Lab P-256 Issuing CA</span><span class="key">ECDSA P-256 · distrusted</span></span>
+          </li>
+          <li class="plate site s2">
+            <span class="face"><span class="role">Site certificate</span><span class="name">checkout.lab.localhost</span><span class="key">ECDSA P-256 · not affected</span></span>
+          </li>
+</ol>
+        <span class="tag verdict v-fail">FAIL</span>
+      </div>
     </div>
-    <ol class="links">
-      <li>
-        <span class="role">Site</span>
-        <span class="name">Site certificate</span>
-        <span class="key">ECDSA P-256</span>
-        <span class="note">Not affected. The rule covers CA keys only.</span>
-      </li>
-      <li class="bad">
-        <span class="role">Issuing CA</span>
-        <span class="name">Lab P-256 Issuing CA</span>
-        <span class="key">ECDSA P-256</span>
-        <span class="note">Distrusted by Chrome and Edge on 15 March 2027</span>
-      </li>
-      <li class="bad">
-        <span class="role">Root</span>
-        <span class="name">Lab P-256 Root</span>
-        <span class="key">ECDSA P-256</span>
-        <span class="note">A P-256 root. Windows removes trust on 23 February 2027.</span>
-      </li>
-    </ol>
-    <figcaption id="chain-cap">From the sample scorecard. The certificate is valid past the cutoff, so Chrome rejects the site before it expires. The fix: reissue from a chain whose root and intermediates use ECDSA P-384 or RSA-3072+ keys.</figcaption>
+    <figcaption id="deck-cap">From the sample scorecard. The certificate is valid past the cutoff, so Chrome rejects the site before it expires. The fix: reissue from a chain whose root and intermediates use ECDSA P-384 or RSA-3072+ keys.</figcaption>
   </figure>
 </div>
+</div>
+
+<section class="seq stage" aria-labelledby="seq-h">
+  <div class="seq-pin">
+    <div class="wrap seq-grid">
+      <div class="seq-copy">
+        <h2 id="seq-h">One chain, before and after 15&nbsp;March 2027</h2>
+        <ol class="caps">
+          <li class="cap c1"><h3>15 March 2027</h3><p>Chrome and Edge stop trusting the two P-256 CAs. The site&rsquo;s own P-256 key is not the problem.</p></li>
+          <li class="cap c2"><h3>qshift reports FAIL</h3><p>It also gives the date after which a renewal from the same CA still breaks.</p></li>
+          <li class="cap c3"><h3>Reissue from a P-384 or RSA-3072+ CA</h3><p>The site key can stay. Run qshift again: PASS.</p></li>
+        </ol>
+      </div>
+      <div class="seq-scene" aria-hidden="true">
+        <div class="seq-stack">
+          <div class="floor"></div>
+          <div class="shadow"></div>
+          <ol class="plates">
+          <li class="plate bad old s0">
+            <span class="face"><span class="role">Root</span><span class="name">Lab P-256 Root</span><span class="key">ECDSA P-256 · distrusted</span></span>
+          </li>
+          <li class="plate bad old s1">
+            <span class="face"><span class="role">Issuing CA</span><span class="name">Lab P-256 Issuing CA</span><span class="key">ECDSA P-256 · distrusted</span></span>
+          </li>
+          <li class="plate new s0">
+            <span class="face"><span class="role">Root · proposed replacement</span><span class="name">P-384 Root</span><span class="key">ECDSA P-384 · not affected</span></span>
+          </li>
+          <li class="plate new s1">
+            <span class="face"><span class="role">Issuing CA · proposed replacement</span><span class="name">P-384 Issuing CA</span><span class="key">ECDSA P-384 · not affected</span></span>
+          </li>
+          <li class="plate site leaf s2">
+            <span class="face"><span class="role">Site certificate</span><span class="name">checkout.lab.localhost</span><span class="key">ECDSA P-256 · not affected</span></span>
+          </li>
+</ol>
+          <div class="vcard"><div class="flip">
+            <span class="vface vfront verdict v-fail">FAIL</span>
+            <span class="vface vback verdict v-pass">PASS</span>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
 <section id="rule">
   <div class="wrap split">

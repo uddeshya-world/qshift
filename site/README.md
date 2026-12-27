@@ -31,5 +31,31 @@ and 9443), and runs `qshift audit-2027 --roots` against them. The endpoints are:
 | `edge` | P-384 chain behind a middlebox that drops a first record over 1,200 bytes | PASS, PQ ClientHello fails |
 | `intranet` | Root not in the bundle | UNKNOWN |
 
-The excerpt table and the chain figure in `index.html` quote this output. If you
+The excerpt table and the 3D certificate stacks in `index.html` quote this output. If you
 change the lab, update them to match.
+
+## Motion
+
+All CSS, no JavaScript. Both 3D scenes are stacks of `.plate` elements in a
+`perspective` + `transform-style: preserve-3d` context. Plate thickness comes from
+the `::before` and `::after` edges, so keep `overflow`, `filter`, `mask` and
+`opacity` off any element between `.stack` and `.plate`. Style rules use classes
+only (the CSP has no `'unsafe-inline'` for styles).
+
+- **Hero** (`.deck`): plates drop in from depth with `translate` (staggered 130 ms),
+  the FAIL tag stamps in, the stack sways (`--rx` and `--rz` are registered
+  `@property` angles, and the tag counter-rotates with them so it keeps facing the
+  viewer). Hovering the stage spreads the plates in Z.
+- **Sequence** (`.seq`): 340vh tall with a sticky 100svh pin. `view-timeline: --seq`
+  on the section drives every child (`animation-range: contain 0% contain 100%`).
+  0-20% the stack explodes, 28-48% the two P-256 CA plates fall away, 46-70% the
+  P-384 plates slide in, 70-86% it closes up, 80-92% the verdict card flips from
+  FAIL to PASS. Captions crossfade. Declare `animation-timeline` after any
+  `animation` shorthand, because the shorthand resets it.
+- **Fallbacks**: the whole sequence lives inside
+  `@supports (animation-timeline: view())` and `prefers-reduced-motion: no-preference`.
+  Without them the page shows the end state: new plates in place, PASS, and the three
+  captions as a plain list. The old P-256 plates are `display: none` there.
+- **Checking it**: `qlmanage -t` (QuickLook WebKit) does not depth-sort preserve-3d
+  scenes or honour `backface-visibility`, and has no scroll timelines. Use it for
+  layout and type only. Check the 3D and the scroll range in Safari 26 or Chrome.

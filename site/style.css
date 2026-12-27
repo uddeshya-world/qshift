@@ -227,24 +227,6 @@ pre.cmd .p { color: var(--code-muted); user-select: none; }
   font-size: 0.975rem;
 }
 
-/* The chain figure */
-
-.chain {
-  margin: 0;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: clamp(1.25rem, 2.5vw, 1.75rem);
-  box-shadow: 0 1px 2px rgb(21 23 26 / 0.04), 0 18px 40px -24px rgb(21 23 26 / 0.28);
-}
-.chain-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-  margin-bottom: 1.125rem;
-}
-.chain-head .host { font: 600 1rem/1.3 var(--mono); overflow-wrap: anywhere; }
 .verdict {
   font: 700 0.875rem/1 var(--body);
   letter-spacing: 0.02em;
@@ -256,48 +238,6 @@ pre.cmd .p { color: var(--code-muted); user-select: none; }
 .v-warn { color: var(--warn); background: var(--warn-tint); }
 .v-pass { color: var(--pass); background: var(--pass-tint); }
 .v-unk { color: var(--unk); background: color-mix(in srgb, var(--unk) 12%, transparent); }
-
-.links {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.5rem;
-}
-.links li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.15rem 1rem;
-  align-items: baseline;
-  padding: 0.75rem 0.95rem 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--paper);
-}
-.links .role { grid-column: 1 / -1; font-size: 0.85rem; color: var(--muted); }
-.links .name { position: relative; justify-self: start; font-weight: 600; }
-.links .key { font: 500 0.875rem/1.2 var(--mono); white-space: nowrap; }
-.links .note { grid-column: 1 / -1; font-size: 0.9rem; color: var(--muted); margin-top: 0.2rem; }
-.links li.bad { border-color: color-mix(in srgb, var(--fail) 45%, var(--line)); }
-.links li.bad .key,
-.links li.bad .note { color: var(--fail); }
-.links li.bad .name::after {
-  /* the strike that marks a distrusted CA */
-  content: "";
-  position: absolute;
-  left: -0.15rem;
-  right: -0.15rem;
-  top: 55%;
-  height: 2px;
-  background: var(--fail);
-  border-radius: 2px;
-  transform-origin: left center;
-}
-.chain figcaption {
-  margin-top: 1rem;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
 
 /* Sections */
 
@@ -544,8 +484,270 @@ footer .sources { margin-top: 1.25rem; max-width: 80ch; }
   .rule-table td:last-child { white-space: normal; }
 }
 
-/* Motion: one authored moment (the CA rows are struck out), small entrances,
-   and two scroll details. All of it is CSS; reduced motion shows the end state. */
+/* Dark stage: header, hero and the scroll sequence share one ground. */
+
+.stage {
+  --paper: #0e0f11;
+  --panel: #17191d;
+  --ink: #f1efe9;
+  --muted: #a9adb4;
+  --line: #2a2d33;
+  --fail: #ff8576;
+  --fail-tint: #3a1d1a;
+  --pass: #82d6a0;
+  --pass-tint: #14301f;
+  --code-bg: #08090a;
+  --code-ink: #e9e7e1;
+  --code-muted: #8f939b;
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: dark;
+  scrollbar-color: var(--muted) var(--paper);
+}
+.stage ::selection { background: var(--ink); color: var(--paper); }
+.stage pre.cmd { border: 1px solid var(--line); }
+.hero-stage { overflow-x: clip; }
+
+/* A certificate slab. Real thickness comes from two pseudo-element edges. */
+
+@property --rx { syntax: "<angle>"; inherits: true; initial-value: 50deg; }
+@property --rz { syntax: "<angle>"; inherits: true; initial-value: -32deg; }
+
+.scene,
+.seq-scene {
+  perspective: 1600px;
+  display: grid;
+  place-items: center;
+}
+.stack,
+.seq-stack {
+  --rx: 50deg;
+  --rz: -32deg;
+  --gap: 84px;
+  --lift: 30px;
+  --th: 14px;
+  --pw: clamp(250px, 29vw, 400px);
+  --ph: calc(var(--pw) * 0.36);
+  position: relative;
+  width: var(--pw);
+  height: var(--ph);
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateZ(var(--rz));
+}
+.plates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.plate {
+  --top: #262a32;
+  --top-2: #1b1e24;
+  --rim: #3b414c;
+  --e1: #101216;
+  --e2: #08090b;
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: translateY(calc(var(--i) * var(--lift) * -1)) translateZ(calc(var(--i) * var(--gap)));
+  transition: transform 600ms var(--ease-expo);
+  background: linear-gradient(135deg, var(--top), var(--top-2));
+  box-shadow: inset 0 0 0 1px var(--rim);
+  border-radius: 4px;
+}
+.plate::before,
+.plate::after {
+  content: "";
+  position: absolute;
+}
+.plate::before { /* the edge facing the viewer */
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: var(--th);
+  background: linear-gradient(var(--e1), var(--e2));
+  transform-origin: top;
+  transform: rotateX(-90deg);
+}
+.plate::after { /* the edge on the left */
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: var(--th);
+  background: var(--e2);
+  transform-origin: right;
+  transform: rotateY(-90deg);
+}
+.plate.bad {
+  --top: #3a2321;
+  --top-2: #281716;
+  --rim: #a8483f;
+  --e1: #5a2420;
+  --e2: #3a1613;
+}
+.plate.new {
+  --top: #1d3327;
+  --top-2: #14241b;
+  --rim: #4c9a6b;
+  --e1: #1f4a32;
+  --e2: #133022;
+}
+.s0 { --i: 0; }
+.s1 { --i: 1; }
+.s2 { --i: 2; }
+
+.face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.2em;
+  padding: 0 1.1em calc(var(--ph) * 0.07);
+  font-size: max(13px, calc(var(--pw) / 21));
+  line-height: 1.25;
+  transform: translateZ(1px);
+}
+.face .role { font-size: 0.84em; color: var(--muted); letter-spacing: 0.01em; }
+.face .name { font: 650 1.2em/1.2 var(--display); letter-spacing: -0.01em; color: var(--ink); }
+.face .key { font: 500 0.85em/1.3 var(--mono); color: #cfd2d8; }
+.plate.bad .role,
+.plate.bad .key { color: var(--fail); }
+.plate.new .role,
+.plate.new .key { color: var(--pass); }
+
+/* Grid floor and contact shadow, inside the same 3D context. */
+
+.floor,
+.shadow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.floor {
+  --fs: calc(var(--pw) * 2.2);
+  width: var(--fs);
+  height: var(--fs);
+  transform: translate3d(-50%, -50%, -34px);
+  background:
+    linear-gradient(rgb(255 255 255 / 0.1) 1px, transparent 1px) 0 0 / 42px 42px,
+    linear-gradient(90deg, rgb(255 255 255 / 0.1) 1px, transparent 1px) 0 0 / 42px 42px,
+    radial-gradient(closest-side, rgb(255 255 255 / 0.07), transparent);
+  -webkit-mask-image: radial-gradient(closest-side, #000 15%, transparent);
+  mask-image: radial-gradient(closest-side, #000 15%, transparent);
+}
+.shadow {
+  width: calc(var(--pw) * 1.12);
+  height: calc(var(--ph) * 1.25);
+  transform: translate3d(-50%, -50%, -33px);
+  background: rgb(0 0 0 / 0.85);
+  border-radius: 14px;
+  filter: blur(22px);
+}
+
+/* The hero deck */
+
+.deck { margin: 0; min-width: 0; }
+.deck .scene { height: clamp(380px, 40vw, 520px); }
+.deck figcaption {
+  margin-top: 0.5rem;
+  max-width: 52ch;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.tag {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: 1.125rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--fail);
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.7);
+  transform:
+    translate(-50%, -50%) translateY(calc(var(--lift) * -2)) translateZ(calc(2 * var(--gap) + 105px))
+    rotateZ(calc(var(--rz) * -1)) rotateX(calc(var(--rx) * -1));
+  transition: transform 600ms var(--ease-expo);
+}
+@media (hover: hover) {
+  .deck .scene:hover .stack { --gap: 128px; }
+}
+
+/* The scroll sequence. Static version: the end state, captions as a list. */
+
+.seq { padding-block: clamp(3.5rem, 8vw, 6.5rem); }
+.seq-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(2rem, 5vw, 4rem);
+  align-items: center;
+}
+.seq h2 { font-size: clamp(1.75rem, 3.4vw, 2.75rem); max-width: 16ch; }
+.caps {
+  list-style: none;
+  margin: 2rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 1.5rem;
+  max-width: 34rem;
+}
+.cap h3 { font-size: clamp(1.25rem, 2vw, 1.5rem); color: var(--ink); }
+.cap p { margin: 0.4rem 0 0; color: var(--muted); font-size: 1.0625rem; }
+.cap.c1 h3 { color: var(--fail); }
+.cap.c3 h3 { color: var(--pass); }
+.seq-stack {
+  --pw: clamp(260px, 32vw, 440px);
+  --gap: 72px;
+  --lift: 26px;
+  --rz: -32deg;
+  --rx: 52deg;
+}
+.seq-scene { height: clamp(420px, 46vw, 600px); }
+.plate.old { display: none; }
+.plate.new .role { font-size: 0.78em; }
+.vcard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform:
+    translate(-50%, -50%) translateY(calc(var(--lift) * -2)) translateZ(calc(2 * var(--gap) + 120px))
+    rotateZ(calc(var(--rz) * -1)) rotateX(calc(var(--rx) * -1));
+  transform-style: preserve-3d;
+}
+.flip {
+  position: relative;
+  display: grid;
+  transform-style: preserve-3d;
+  transform: rotateY(180deg);
+}
+.vface {
+  grid-area: 1 / 1;
+  font-size: 1.375rem;
+  padding: 0.65rem 1.1rem;
+  border: 1px solid currentColor;
+  text-align: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.75);
+}
+.vback { transform: rotateY(180deg); }
+
+@media (max-width: 960px) {
+  .seq-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .deck .scene { height: 380px; }
+  .stack { --pw: clamp(220px, 64vw, 300px); }
+  .seq-stack { --pw: clamp(220px, 62vw, 300px); }
+  .seq-scene { height: 380px; }
+  .seq h2 { max-width: 14ch; }
+}
+
+/* Motion. Hero: plates drop in from depth, the FAIL tag stamps, the stack
+   sways. Sequence: scroll-driven, in browsers with animation-timeline.
+   Reduced motion shows the finished, static state. */
 
 @media (prefers-reduced-motion: no-preference) {
   .hero h1 .lead,
@@ -560,21 +762,18 @@ footer .sources { margin-top: 1.25rem; max-width: 80ch; }
   .hero .run { animation-delay: 210ms; }
   .hero .facts { animation-delay: 280ms; }
 
-  .chain { animation: settle 900ms var(--ease-out) 120ms both; }
-  .links li { animation: rise 700ms var(--ease-out) both; }
-  .links li:nth-child(1) { animation-delay: 300ms; }
-  .links li:nth-child(2) { animation-delay: 370ms; }
-  .links li:nth-child(3) { animation-delay: 440ms; }
-  .links li.bad .name::after { animation: strike 520ms var(--ease-out) both; }
-  .links li:nth-child(2) .name::after { animation-delay: 1050ms; }
-  .links li:nth-child(3) .name::after { animation-delay: 1150ms; }
-  .links li.bad .key,
-  .links li.bad .note { animation: turn 400ms ease-out both; }
-  .links li:nth-child(2) .key,
-  .links li:nth-child(2) .note { animation-delay: 1050ms; }
-  .links li:nth-child(3) .key,
-  .links li:nth-child(3) .note { animation-delay: 1150ms; }
-  .chain .verdict { animation: stamp 520ms var(--ease-out) 1450ms both; }
+  .deck .plate {
+    animation: drop 1000ms var(--ease-expo) backwards;
+    animation-delay: calc(200ms + var(--i) * 130ms);
+  }
+  .deck .tag {
+    animation: stamp 520ms var(--ease-expo) 1050ms backwards;
+  }
+  .deck .stack {
+    animation: sway 9s ease-in-out 1.4s infinite alternate;
+  }
+  .deck .floor,
+  .deck .shadow { animation: fade-in 900ms ease-out backwards; }
 
   @supports (animation-timeline: view()) {
     .dates li {
@@ -588,27 +787,108 @@ footer .sources { margin-top: 1.25rem; max-width: 80ch; }
       animation-timeline: view();
       animation-range: entry 20% cover 40%;
     }
+
+    /* The sequence: 340vh of scroll under a pinned 100svh stage. */
+    .seq {
+      height: 340vh;
+      padding-block: 0;
+      view-timeline: --seq block;
+    }
+    .seq-pin {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      display: grid;
+      align-items: center;
+      overflow: clip;
+    }
+    .seq-stack {
+      --xs: 70px;
+      animation: seq-turn linear both;
+      animation-timeline: --seq;
+      animation-range: contain 0% contain 100%;
+    }
+    .caps { display: grid; gap: 0; }
+    .cap { grid-area: 1 / 1; align-self: start; }
+    .plate.old { display: block; }
+    .seq .plate,
+    .vcard,
+    .cap,
+    .flip {
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --seq;
+      animation-range: contain 0% contain 100%;
+    }
+    .seq .plate { transition: none; }
+    .cap.c1 { animation-name: cap-1; }
+    .cap.c2 { animation-name: cap-2; }
+    .cap.c3 { animation-name: cap-3; }
+    .seq .plate.leaf { animation-name: p-leaf; }
+    .seq .plate.old { animation-name: p-old; --dx: -240px; }
+    .seq .plate.old.s0 { --dx: 260px; }
+    .seq .plate.new { animation-name: p-new; --sx: 135%; }
+    .seq .plate.new.s0 { --sx: -135%; }
+    .vcard { animation-name: p-leaf; }
+    .flip { animation-name: flip; }
   }
+}
+
+@keyframes drop {
+  from { opacity: 0; translate: 0 0 400px; }
+}
+@keyframes stamp {
+  from { opacity: 0; scale: 1.7; filter: blur(5px); }
+  to { opacity: 1; scale: 1; filter: none; }
+}
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes sway {
+  from { --rx: 47deg; --rz: -36deg; }
+  to { --rx: 53deg; --rz: -28deg; }
+}
+
+@keyframes seq-turn {
+  from { --rx: 58deg; --rz: -48deg; }
+  to { --rx: 52deg; --rz: -32deg; }
+}
+@keyframes p-leaf {
+  0% { translate: 0 0 0; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+  20%, 70% { translate: 0 0 calc(2 * var(--xs)); animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+  86%, 100% { translate: 0 0 0; }
+}
+@keyframes p-old {
+  0% { translate: 0 0 0; rotate: 1 0.4 0 0deg; opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+  20%, 28% { translate: 0 0 calc(var(--i) * var(--xs)); rotate: 1 0.4 0 0deg; opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.55); }
+  38% { opacity: 1; }
+  48%, 100% { translate: var(--dx) 420px calc(var(--i) * var(--xs) - 560px); rotate: 1 0.4 0 75deg; opacity: 0; }
+}
+@keyframes p-new {
+  0%, 46% { translate: var(--sx) 0 calc(var(--i) * var(--xs)); opacity: 0; animation-timing-function: var(--ease-out); }
+  56% { opacity: 1; }
+  70% { translate: 0 0 calc(var(--i) * var(--xs)); opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+  86%, 100% { translate: 0 0 0; opacity: 1; }
+}
+@keyframes flip {
+  0%, 80% { transform: rotateY(0deg); animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+  92%, 100% { transform: rotateY(180deg); }
+}
+@keyframes cap-1 {
+  0%, 22% { opacity: 1; translate: 0 0; }
+  30%, 100% { opacity: 0; translate: 0 -14px; }
+}
+@keyframes cap-2 {
+  0%, 24% { opacity: 0; translate: 0 14px; }
+  32%, 52% { opacity: 1; translate: 0 0; }
+  60%, 100% { opacity: 0; translate: 0 -14px; }
+}
+@keyframes cap-3 {
+  0%, 54% { opacity: 0; translate: 0 14px; }
+  62%, 100% { opacity: 1; translate: 0 0; }
 }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: none; }
-}
-@keyframes settle {
-  from { opacity: 0; transform: translateY(24px) scale(0.985); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes strike {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-@keyframes turn {
-  from { color: var(--ink); }
-}
-@keyframes stamp {
-  from { opacity: 0; transform: scale(1.25); filter: blur(4px); }
-  to { opacity: 1; transform: none; filter: none; }
 }
 @keyframes grow {
   from { transform: scaleX(0.04); }
