@@ -1,0 +1,39 @@
+name: qshift audit-2027
+description: Probe TLS endpoints for the 2027 P-256 CA cutoffs and publish a scorecard and job summary.
+author: uddeshya-world
+branding:
+  icon: lock
+  color: blue
+
+inputs:
+  domains-file:
+    description: Path, relative to the workspace, of a file with one host[:port] per line.
+    required: true
+  fail-on:
+    description: "Fail the job on: fail (any FAIL endpoint), warn (any FAIL or WARN), none (never on verdicts)."
+    required: false
+    default: fail
+  html-out:
+    description: Path, relative to the workspace, for the HTML scorecard.
+    required: false
+    default: qshift-scorecard.html
+
+outputs:
+  scorecard-path:
+    description: Workspace-relative path of the HTML scorecard.
+    value: ${{ steps.audit.outputs.scorecard-path }}
+  verdict-counts:
+    description: 'Compact JSON of verdict counts, for example {"fail":1,"warn":2,"pass":3,"unknown":0,"errors":0}.'
+    value: ${{ steps.audit.outputs.verdict-counts }}
+
+runs:
+  using: composite
+  steps:
+    - id: audit
+      shell: bash
+      env:
+        INPUT_DOMAINS_FILE: ${{ inputs.domains-file }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_HTML_OUT: ${{ inputs.html-out }}
+        QSHIFT_IMAGE: ghcr.io/uddeshya-world/qshift:0.2.0
+      run: bash "$GITHUB_ACTION_PATH/action/entrypoint.sh"
