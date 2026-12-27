@@ -1,0 +1,169 @@
+{
+  "tool": "qshift diff",
+  "old": {
+    "generatedAt": "2026-12-20T09:00:00Z",
+    "version": "v1.0.0"
+  },
+  "new": {
+    "generatedAt": "2026-12-27T09:00:00Z",
+    "version": "v1.0.0"
+  },
+  "summary": {
+    "added": 2,
+    "removed": 1,
+    "changed": 4,
+    "unchanged": 1,
+    "regressions": 2,
+    "improvements": 2
+  },
+  "endpoints": [
+    {
+      "target": "a-regress.example:443",
+      "status": "changed",
+      "kind": "regression",
+      "oldVerdict": "PASS",
+      "newVerdict": "FAIL",
+      "changes": [
+        {
+          "field": "verdict",
+          "kind": "regression",
+          "old": "PASS",
+          "new": "FAIL"
+        },
+        {
+          "field": "hybridGroup:SecP256r1MLKEM768",
+          "kind": "regression",
+          "old": "accepted",
+          "new": "not accepted",
+          "detail": "lost hybrid group SecP256r1MLKEM768"
+        },
+        {
+          "field": "tlsVersion",
+          "kind": "regression",
+          "old": "TLS 1.3",
+          "new": "TLS 1.2"
+        }
+      ]
+    },
+    {
+      "target": "b-improve.example:443",
+      "status": "changed",
+      "kind": "improvement",
+      "oldVerdict": "FAIL",
+      "newVerdict": "PASS",
+      "changes": [
+        {
+          "field": "verdict",
+          "kind": "improvement",
+          "old": "FAIL",
+          "new": "PASS"
+        },
+        {
+          "field": "hybridGroup:SecP256r1MLKEM768",
+          "kind": "improvement",
+          "old": "not accepted",
+          "new": "accepted",
+          "detail": "gained hybrid group SecP256r1MLKEM768"
+        },
+        {
+          "field": "hybridGroup:X25519MLKEM768",
+          "kind": "improvement",
+          "old": "not accepted",
+          "new": "accepted",
+          "detail": "gained hybrid group X25519MLKEM768"
+        },
+        {
+          "field": "tlsVersion",
+          "kind": "improvement",
+          "old": "TLS 1.2",
+          "new": "TLS 1.3"
+        }
+      ]
+    },
+    {
+      "target": "d-renew.example:443",
+      "status": "changed",
+      "kind": "info",
+      "oldVerdict": "PASS",
+      "newVerdict": "PASS",
+      "changes": [
+        {
+          "field": "leaf.fingerprint",
+          "kind": "info",
+          "old": "aa",
+          "new": "bb",
+          "detail": "leaf certificate replaced (renewed)"
+        },
+        {
+          "field": "leaf.notAfter",
+          "kind": "info",
+          "old": "2027-09-01",
+          "new": "2028-01-01"
+        },
+        {
+          "field": "leaf.issuer",
+          "kind": "info",
+          "old": "CA One",
+          "new": "CA Two"
+        }
+      ]
+    },
+    {
+      "target": "e-removed.example:443",
+      "status": "removed",
+      "kind": "info",
+      "oldVerdict": "PASS",
+      "changes": [
+        {
+          "field": "endpoint",
+          "kind": "info",
+          "old": "PASS",
+          "detail": "endpoint no longer in report"
+        }
+      ]
+    },
+    {
+      "target": "f-wasdown.example:443",
+      "status": "changed",
+      "kind": "improvement",
+      "oldVerdict": "ERROR",
+      "newVerdict": "PASS",
+      "changes": [
+        {
+          "field": "verdict",
+          "kind": "improvement",
+          "old": "ERROR",
+          "new": "PASS"
+        }
+      ]
+    },
+    {
+      "target": "g-new-fail.example:443",
+      "status": "added",
+      "kind": "regression",
+      "newVerdict": "FAIL",
+      "changes": [
+        {
+          "field": "endpoint",
+          "kind": "regression",
+          "new": "FAIL",
+          "detail": "new endpoint is FAIL"
+        }
+      ]
+    },
+    {
+      "target": "h-evil.example:443",
+      "status": "added",
+      "kind": "info",
+      "newVerdict": "ERROR",
+      "changes": [
+        {
+          "field": "endpoint",
+          "kind": "info",
+          "new": "ERROR",
+          "detail": "new endpoint"
+        }
+      ]
+    }
+  ]
+}
