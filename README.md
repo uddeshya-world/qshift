@@ -180,6 +180,21 @@ Certificate Transparency logs are public lists of every certificate issued. `dis
 
 CT shows names that have certificates. It does not show that a host is up, and it can miss hosts without public certificates.
 
+## Evidence pack for auditors
+
+`qshift evidence` assembles existing outputs into one directory (and optionally a zip) you can hand to an auditor:
+
+```sh
+qshift audit-2027 --domains domains.txt --json probe.json
+qshift scan ./deploy --json > scan.json
+qshift evidence --probe probe.json --scan scan.json --out pack --zip pack.zip --org "Example Bank"
+qshift evidence verify pack        # exit 0 ok, 2 a file changed, 1 error
+```
+
+The pack holds `cbom.json` (CycloneDX 1.7), the scorecard as HTML, Markdown and CSV, `plan.json` and `plan.html` (with `--correlate`, or `--probe` and `--scan`), byte-for-byte copies of the inputs in `inputs/`, a plain-text `README.txt` cover (input hashes, trust store, deadlines with sources, verdict counts, and what the pack does not show) and `MANIFEST.sha256`. `--out` must not exist or must be empty. At least `--probe` or `--scan` is required.
+
+`--framework ID[,ID]` adds `frameworks.md`: each control's quoted text and the pack files that hold evidence for it. A control the pack has no evidence for is marked "not covered by this pack"; the mapping points to evidence and does not state compliance. Unknown IDs list the available ones. The embedded frameworks (RBI, SEBI, IRDAI, IFSCA, CERT-In, DST, CCA, TEC) and their status, draft or in force, are described in [docs/india-regulators.md](docs/india-regulators.md). Only `README.txt` carries the generation time; set `SOURCE_DATE_EPOCH` for a reproducible pack. The manifest detects changes but is not a signature.
+
 ## Limitations
 - Paths are verified against an embedded copy of the **Chrome Root Store** by default (`--trust-store chrome`; refresh with `make update-chrome-roots`). Use `--trust-store system` for the OS store, or `--roots bundle.pem` for private PKI. Chrome's per-anchor term limits are applied only with the Chrome store, as current Chrome (M153+) applies them. SCT signatures are not verified; the timestamp is used only to place the certificate against the limit.
 - Edge and Windows verdicts reuse the Chrome Root Store. Edge's own root store may differ, and Microsoft has not said whether Windows will also reject P-256 intermediates.

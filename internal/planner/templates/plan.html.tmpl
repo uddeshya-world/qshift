@@ -44,6 +44,21 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);verti
 th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
 footer{margin-top:40px;font-size:13px;color:var(--muted)}
 a{color:var(--accent)}
+@page{size:A4;margin:15mm}
+@media print{
+  :root{--bg:#fff;--panel:#fff;--ink:#000;--muted:#333;--line:#999;--fail:#000;--fail-bg:#fff;--warn:#000;--warn-bg:#fff;--pass:#000;--pass-bg:#fff;--unk:#000;--unk-bg:#fff;--accent:#000}
+  body{background:#fff;color:#000;font-size:10.5pt}
+  main{max-width:none;padding:0}
+  .tile,.card,table{background:#fff;border-radius:0}
+  .badge{background:#fff;border:1px solid #000;color:#000}
+  tr,.tile,.card,li{break-inside:avoid;page-break-inside:avoid}
+  thead{display:table-header-group}
+  h1,h2{break-after:avoid}
+  details{display:block} summary{display:none}
+  details::details-content{content-visibility:visible;display:block}
+  a{text-decoration:underline}
+  a[href^="http"]::after{content:" (" attr(href) ")";font-size:8.5pt;word-break:break-all}
+}
 </style>
 </head>
 <body>

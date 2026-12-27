@@ -1,0 +1,27 @@
+id: SEBI-CSCRF-2024
+issuer: "Securities and Exchange Board of India"
+title: "Cybersecurity and Cyber Resilience Framework (CSCRF) for SEBI Regulated Entities"
+ref: "SEBI/HO/ITD-1/ITD_CSC_EXT/P/CIR/2024/113"
+issued: 2024-08-20
+status: in-force
+url: https://www.sebi.gov.in/sebi_data/attachdocs/aug-2024/1724326790365.pdf
+checked: 2026-12-27
+controls:
+  - id: "Part I, 2.2 ID.RA, Box Item 7, measure 1"
+    quote: "REs shall maintain an inventory of cryptographic assets, prioritizing critical assets for Post Quantum Cryptography (PQC) migration, and assess their IT infrastructure capabilities."
+    maps_to: [inventory, pqc]
+  - id: "Part I, 2.2 ID.RA, Box Item 7, measure 2"
+    quote: "REs shall develop strategies for the protection of assets which can and cannot be migrated to PQC."
+    maps_to: [pqc]
+  - id: "Part I, 2.2 ID.RA, Box Item 7, measure 6"
+    quote: "REs shall enhance their crypto-agility to ensure a seamless transition to quantum-resistant solutions without disrupting their current IT systems."
+    maps_to: [crypto-agility, pqc]
+  - id: "Part I, 3.3 PR.DS, Standard 1"
+    quote: "Strong data protection measures (for both at-rest and in-transit data), with industry standard encryption algorithms, shall be put in place by all REs."
+    maps_to: [tls-config]
+  - id: "Annexure-I, item 1"
+    quote: "Strong transport encryption mechanism such as TLS (Transport Layer Security, also referred to as SSL) should be used."
+    maps_to: [tls-config]
+  - id: "Annexure-I, item 2"
+    quote: "a valid, properly configured TLS (SSL) certificate on the web server is mandatory, making the transport channel HTTP(S)."
+    maps_to: [tls-config, certificate-lifecycle]

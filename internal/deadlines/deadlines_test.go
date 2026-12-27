@@ -42,3 +42,29 @@ func TestEveryDeadlineIsSourced(t *testing.T) {
 		}
 	}
 }
+
+func TestIndianGuidanceDatesAreLabelled(t *testing.T) {
+	n := 0
+	for _, d := range All() {
+		if !strings.HasPrefix(d.ID, "IN-") {
+			if d.Status != "" {
+				t.Errorf("%s: unexpected status %q", d.ID, d.Status)
+			}
+			continue
+		}
+		n++
+		// No Indian regulator has set a binding date as of 2026-12-27.
+		if d.Status != StatusGuidance {
+			t.Errorf("%s: status = %q, want guidance", d.ID, d.Status)
+		}
+		if !strings.HasPrefix(d.Scope, "India:") || d.At.Month() != time.December || d.At.Day() != 31 {
+			t.Errorf("%s: scope/date: %q %v", d.ID, d.Scope, d.At)
+		}
+	}
+	if n != 10 {
+		t.Errorf("Indian entries = %d, want 10", n)
+	}
+	if d, ok := ByID("IN-RBI-QSAFE-CBOM-2027"); !ok || d.At.Format("2006-01-02") != "2027-12-31" {
+		t.Errorf("RBI CBOM date = %v", d.At)
+	}
+}
