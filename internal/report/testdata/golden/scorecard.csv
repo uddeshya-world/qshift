@@ -1,0 +1,9 @@
+target,verdict,reason,ca_key_types,leaf_not_after,renewal_cutoff,hybrid_groups,pq_clienthello_broken
+b-fail.example:443,FAIL,every trusted path contains a P-256 CA key,ECDSA-P256,2027-09-01,2026-06-15,,false
+f-pqbreak.example:443,PASS,clean,,,,,true
+c-warn.example:443,WARN,leaf expires before the deadline; P-256 CA present,ECDSA-P256;RSA-4096,2027-09-01,,X25519MLKEM768,false
+e-error.example:443,ERROR,"dial tcp 127.0.0.1:1: connect: refused, ""quoted"", more",,,,,
+d-unknown.example:443,UNKNOWN,chain did not verify,,,,,false
+a-pass.example:443,PASS,no P-256 CA on any trusted path,ECDSA-P384,2027-09-01,,X25519MLKEM768,false
+g-nomar.example:443,,,,,,X25519MLKEM768,false
+h-nopqc.example:443,PASS,,,,,,
