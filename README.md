@@ -39,6 +39,8 @@ Target files take one `host`, `host:port` or `https://` URL per line. `#` starts
 |---|---|
 | `-o` / `--html` | Self-contained HTML scorecard: worst endpoints first, with the fix and renewal cutoff for each |
 | `--json` (audit) / `-o` (probe) | `probe.json`: every handshake result, chain, verdict and reason |
+| `--md` | Markdown summary: counts by verdict, hybrid support, then the worst 20 endpoints in scorecard order with reason, fix and renewal cutoff. Text that comes from servers is escaped, so it is safe in a GitHub job summary (`>> "$GITHUB_STEP_SUMMARY"`). |
+| `--csv` (audit) | One row per endpoint, worst first. Header: `target,verdict,reason,ca_key_types,leaf_not_after,renewal_cutoff,hybrid_groups,pq_clienthello_broken`. `verdict` is `ERROR` when the endpoint could not be probed; lists are `;`-separated; dates are `YYYY-MM-DD`. RFC 4180 quoting; a cell that starts with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` so spreadsheets do not run it as a formula. |
 | `--cbom` | CycloneDX **1.7** CBOM: a TLS protocol asset per endpoint, with cipher suite, `tlsGroups`, TLS 1.3 signature scheme and `relatedCryptographicAssets`, plus certificates, public keys and algorithms with OIDs and NIST quantum security levels. Output is sorted for clean diffs and validated in CI against the official 1.7.2 schema. |
 
 ### Verdicts (March 2027)
@@ -49,17 +51,19 @@ Target files take one `host`, `host:port` or `https://` URL per line. `#` starts
 | PASS | No CA on any trusted path uses P-256. |
 | UNKNOWN | The chain does not verify against the trust store (private PKI, misconfiguration). |
 
-Leaf (subscriber) P-256 keys are **not** affected by Chrome's rule; the report says so explicitly.
+Leaf (subscriber) P-256 keys are **not** affected by Chrome's rule; the report says so explicitly. To fix a WARN or FAIL, see [docs/fix-warn.md](docs/fix-warn.md).
 
 For affected chains the report gives a **renewal cutoff**: the cutoff minus the current certificate's lifetime. A same-CA renewal issued on or after that date is still valid on 2027-03-15, so Chrome will reject it. For a 90-day certificate the cutoff is 2026-12-15.
 
 ## Scan files for keys and certificates
 ```sh
-qshift scan [path ...] [--json] [--cbom cbom.json]   # default path: .
+qshift scan [path ...] [--json] [--cbom cbom.json] [--sarif qshift.sarif]   # default path: .
 ```
 Identifies certificates, private and public keys (PEM, DER, OpenSSH) and keystores by content, not file name, and reports algorithm, key size, encryption, quantum vulnerability and ECDSA P-256 CA certificates (Chrome/Edge 2027-03-15; self-signed P-256 roots also Windows 2027-02-23). Key bytes are never printed. PKCS#12, JKS and JCEKS files are listed but not opened (parsing them needs a dependency). Symlinks are not followed, `.git`, `node_modules`, `vendor`, `dist` and `bin` are skipped, and files over 10 MiB are counted as skipped. `--cbom` emits certificates and keys with `evidence.occurrences[].location`; keystores are left out.
 
 Exit codes: `0` nothing to act on, `1` a path could not be read, `2` a P-256 CA certificate was found. TLS configuration findings do not change the exit code.
+
+`--sarif FILE` writes the problems (not the plain inventory) as SARIF 2.1.0 for GitHub code scanning: every `TLSCONF-*` and `IAC-*` finding, and every P-256 CA certificate as `QSHIFT-P256-CA-CERT`. Levels: `high` → `error`, `medium` → `warning`, `low` and `info` → `note`; P-256 CA certificates are `error`. Each result has its `file:line` and the rule's vendor documentation as `helpUri`. The output is validated in tests against the official SARIF 2.1.0 schema. `--sarif -` writes SARIF to stdout instead of the table.
 
 `scan` also reads web-server TLS configuration (`*.conf`, extensionless files under `sites-available`, `sites-enabled`, `conf.d` and `conf-enabled`, and Envoy `*.json`; see below for IaC) and reports, with `file:line`, settings that block or weaken hybrid post-quantum key exchange. Each finding carries a rule ID, a severity (`high`: hybrid key exchange impossible; `medium`: hybrid overridden away from the default; `low`: classical weakness; `info`: inventory) and the vendor documentation URL it rests on.
 
@@ -88,6 +92,16 @@ Exit codes: `0` nothing to act on, `1` a path could not be read, `2` a P-256 CA 
 Helm templates (`{{`) and files that fail to parse are skipped and counted as "unparsed configs" in the summary; this never changes the exit code. `.terraform` directories are not scanned.
 
 Limits: analysis is static and per setting. `include` is not followed, Terraform modules, variables and `for_each` are not evaluated, and inheritance between `http`/`server`/`location` is not resolved, so a finding describes one setting, not the effective configuration. YAML aliases are not followed, and documents deeper than 64 levels or with more than 100 aliases are skipped. `.tf.json` files are not read. The CBOM omits configuration and IaC findings (CycloneDX 1.7 has no exact place for a configured, unobserved protocol or group list) but includes certificates found in Kubernetes Secrets.
+
+## CI: GitHub Action
+```yaml
+- uses: actions/checkout@v7
+- uses: uddeshya-world/qshift@v0.2.0
+  with:
+    domains-file: domains.txt
+    fail-on: fail          # fail | warn | none
+```
+The Action runs `audit-2027` in the pinned qshift image, adds the Markdown summary to the job summary, writes the HTML scorecard (`html-out`) and sets the outputs `scorecard-path` and `verdict-counts`. It needs a Linux runner with Docker and `jq`, and it works once the `0.2.0` image is published. [docs/ci.md](docs/ci.md) has a full workflow (push, pull request and weekly schedule) and a `scan` job that uploads SARIF to code scanning.
 
 ## Correlate endpoints with the files that serve them
 ```sh
