@@ -129,16 +129,23 @@ func (c *Client) Discover(ctx context.Context, domain string, opt Options) (*Res
 	}
 	var all []entry
 	for _, q := range []string{"%." + d, d} {
-		rows, err := c.fetch(ctx, q)
+		rows, err := c.fetch(ctx, q, !opt.IncludeExpired)
 		if err != nil {
 			return nil, fmt.Errorf("crt.sh query %q: %w", q, err)
+		}
+		if c.Log != nil {
+			fmt.Fprintf(c.Log, "qshift: crt.sh returned %d certificates for %q\n", len(rows), q)
 		}
 		all = append(all, rows...)
 	}
 	return build(d, all, now, opt), nil
 }
 
-func (c *Client) fetch(ctx context.Context, q string) ([]entry, error) {
+// fetch runs one crt.sh query. With excludeExpired, crt.sh drops expired
+// certificates itself: for a large domain it returns a capped list, oldest
+// first, which can hold only expired certificates (seen live on 2026-12-28:
+// 4797 rows for letsencrypt.org, all expired by 2019).
+func (c *Client) fetch(ctx context.Context, q string, excludeExpired bool) ([]entry, error) {
 	u, err := url.Parse(c.BaseURL)
 	if err != nil {
 		return nil, err
@@ -146,6 +153,9 @@ func (c *Client) fetch(ctx context.Context, q string) ([]entry, error) {
 	vals := u.Query()
 	vals.Set("q", q)
 	vals.Set("output", "json")
+	if excludeExpired {
+		vals.Set("exclude", "expired")
+	}
 	u.RawQuery = vals.Encode()
 	if c.Log != nil {
 		fmt.Fprintf(c.Log, "qshift: contacting %s for %q\n", u.Host, q)

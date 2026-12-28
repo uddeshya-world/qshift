@@ -186,3 +186,24 @@ func TestNormalizeDomain(t *testing.T) {
 		t.Errorf("got %q, %v", d, err)
 	}
 }
+
+func TestQueryExcludesExpired(t *testing.T) {
+	for _, include := range []bool{false, true} {
+		var got []string
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = append(got, r.URL.Query().Get("q")+"|"+r.URL.Query().Get("exclude"))
+			_, _ = w.Write([]byte("[]"))
+		}))
+		if _, err := client(s.URL).Discover(context.Background(), "example.com", Options{IncludeExpired: include}); err != nil {
+			t.Fatal(err)
+		}
+		s.Close()
+		want := []string{"%.example.com|expired", "example.com|expired"}
+		if include {
+			want = []string{"%.example.com|", "example.com|"}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("include=%v: queries = %v, want %v", include, got, want)
+		}
+	}
+}

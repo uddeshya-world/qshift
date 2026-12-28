@@ -179,6 +179,7 @@ Certificate Transparency logs are public lists of every certificate issued. `dis
 - No names found: nothing is printed to stdout, a note goes to stderr, and the exit code is 0. Errors exit 1.
 
 CT shows names that have certificates. It does not show that a host is up, and it can miss hosts without public certificates.
+For a large domain crt.sh returns a capped list (about 5,000 certificates in tests on 28 Dec 2026), so names can be missing. qshift prints the count crt.sh returned for each query to stderr. If a count is that high, run `discover ct` again on each subdomain.
 
 ## Evidence pack for auditors
 
