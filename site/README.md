@@ -12,7 +12,7 @@ another origin. `tools/samplelab/site_test.go` keeps it that way and runs with
 
 ## Before you publish
 
-1. Replace `CONTACT_EMAIL` in `index.html` (2 places in the contact section) and in `llms.txt` (1 place). The Pages workflow refuses to deploy while the placeholder is there.
+1. The contact address is `uddeshya350q+qshift@gmail.com` in `index.html` (2 places in the contact section) and in `llms.txt` (1 place). The Pages workflow refuses to deploy if either file has the placeholder `CONTACT_EMAIL` again.
 2. In the repository settings, set Pages > Source to "GitHub Actions".
 3. Run the `pages` workflow from the Actions tab. It runs only when started by hand.
 

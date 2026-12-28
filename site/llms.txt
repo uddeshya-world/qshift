@@ -77,5 +77,5 @@ qshift also sends a hybrid post-quantum ClientHello (about 1.5 KB, split across 
 
 ## Contact
 
-- Email: CONTACT_EMAIL
+- Email: uddeshya350q+qshift@gmail.com
 - Issues: https://github.com/uddeshya-world/qshift/issues
