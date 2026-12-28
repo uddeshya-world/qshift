@@ -83,14 +83,15 @@ func TestCorrelateAndPlanCodeAssets(t *testing.T) {
 		}
 		return strings.Join(s, " | ")
 	}
-	// Key exchange: ECDH at app/kex.py:3 and :12 (one asset per location), DH k.go,
-	// RSA-2048 (pke) src/... keys/public.der. Signatures: RSA JWT, Ed25519, ECDSA, bare RSA.
-	for _, want := range []string{"app/kex.py:3", "app/kex.py:12", "k.go", "keys/public.der"} {
+	// Key exchange: ECDH at app/kex.py:3 and :12 (one asset per location), DH k.go.
+	// Signature tier: RSA JWT, Ed25519, ECDSA, bare RSA, and RSA-2048 (pke, no stated
+	// use) at keys/public.der, which has no role and is scored as a signature.
+	for _, want := range []string{"app/kex.py:3", "app/kex.py:12", "k.go"} {
 		if !strings.Contains(names(kex), want) {
 			t.Errorf("near-term lacks %s: %s", want, names(kex))
 		}
 	}
-	for _, want := range []string{"src/Auth.java:40", "code:Ed25519", "code:ECDSA-P256", "code:RSA"} {
+	for _, want := range []string{"src/Auth.java:40", "code:Ed25519", "code:ECDSA-P256", "code:RSA", "keys/public.der"} {
 		if !strings.Contains(names(sig), want) {
 			t.Errorf("long-term lacks %s: %s", want, names(sig))
 		}

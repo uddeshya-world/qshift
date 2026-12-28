@@ -67,7 +67,8 @@ func TestRealCBOMkitAssessmentExample(t *testing.T) {
 	if rsa == nil || kem == nil || unk == nil || md5 == nil {
 		t.Fatalf("assets %+v", d.Assets)
 	}
-	if !rsa.QuantumVulnerable || rsa.Role != RoleKeyExchange || rsa.ParameterSet != "2048" || rsa.KeySize != 2048 {
+	// RSA-2048 with primitive pke and no cryptoFunctions: an RSA key, use not stated.
+	if !rsa.QuantumVulnerable || rsa.Role != "" || rsa.ParameterSet != "2048" || rsa.KeySize != 2048 {
 		t.Fatalf("rsa %+v", rsa)
 	}
 	if kem.QuantumVulnerable || unk.QuantumVulnerable || md5.QuantumVulnerable {
@@ -185,7 +186,14 @@ func TestClassifyTable(t *testing.T) {
 		qv   bool
 		role string
 	}{
-		{Asset{Name: "RSA-2048", Primitive: "pke"}, true, RoleKeyExchange},
+		{Asset{Name: "RSA-2048", Primitive: "pke"}, true, ""},
+		{Asset{Name: "RSA", Primitive: "pke", CryptoFunctions: []string{"keygen"}}, true, ""},
+		{Asset{Name: "RSA", Primitive: "pke", CryptoFunctions: []string{"encrypt", "decrypt"}}, true, RoleKeyExchange},
+		{Asset{Name: "RSA", Primitive: "pke", CryptoFunctions: []string{"sign"}}, true, RoleSignature},
+		{Asset{Name: "RSA", CryptoFunctions: []string{"Verify"}}, true, RoleSignature},
+		{Asset{Name: "RSA", CryptoFunctions: []string{"sign", "decrypt"}}, true, ""},
+		{Asset{Name: "ECDH", Primitive: "pke"}, true, RoleKeyExchange},
+		{Asset{Name: "ECDSA", Primitive: "signature", CryptoFunctions: []string{"keygen"}}, true, RoleSignature},
 		{Asset{Name: "X25519", Primitive: "key-agree"}, true, RoleKeyExchange},
 		{Asset{Name: "X25519"}, true, RoleKeyExchange},
 		{Asset{Name: "DSA", Primitive: "signature"}, true, RoleSignature},
@@ -208,5 +216,22 @@ func TestClassifyTable(t *testing.T) {
 	Classify(&es)
 	if es.QuantumVulnerable || !es.Jose {
 		t.Fatalf("ES256: %+v", es)
+	}
+}
+
+// A real sonar-cryptography scan (cbomkit-action v2.4.0 on PyJWT): CycloneDX
+// 1.6, RSA with primitive pke and cryptoFunctions [keygen] at four places where
+// PyJWT builds RS256 keys from a JWK. The use is not stated, so no role.
+func TestRealCBOMkitScanPyJWT(t *testing.T) {
+	d := load(t, "cbomkit-action-pyjwt.cdx.json")
+	rsa := byName(d, "RSA")
+	if rsa == nil || len(d.Assets) != 1 {
+		t.Fatalf("assets %+v", d.Assets)
+	}
+	if !rsa.QuantumVulnerable || rsa.Role != "" || rsa.OID != "1.2.840.113549.1.1.1" || len(rsa.Occurrences) != 4 {
+		t.Fatalf("rsa %+v", rsa)
+	}
+	if o := rsa.Occurrences[0]; o.Path != "work/jwt/algorithms.py" || o.Line != 648 || o.Context != "RSAPublicNumbers" {
+		t.Fatalf("occurrence %+v", o)
 	}
 }

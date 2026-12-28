@@ -65,6 +65,11 @@ type Options struct {
 	Wildcards      WildcardMode // default WildcardDrop
 }
 
+// CapRows is the most rows crt.sh returned for one query in live tests on
+// 2026-12-28 (5000 for letsencrypt.org, with and without exclude=expired).
+// crt.sh does not document a cap; a reply this size is treated as cut.
+const CapRows = 5000
+
 // Name is one hostname seen in certificates.
 type Name struct {
 	Name      string   `json:"name"`
@@ -83,6 +88,9 @@ type Result struct {
 	CertCount int      `json:"cert_count"`
 	Issuers   []string `json:"issuers"`
 	Names     []Name   `json:"names"`
+	// Capped lists the queries whose reply reached CapRows: crt.sh probably
+	// cut the list, so names can be missing.
+	Capped []string `json:"capped,omitempty"`
 
 	targets []string
 }
@@ -128,6 +136,7 @@ func (c *Client) Discover(ctx context.Context, domain string, opt Options) (*Res
 		now = c.Now()
 	}
 	var all []entry
+	var capped []string
 	for _, q := range []string{"%." + d, d} {
 		rows, err := c.fetch(ctx, q, !opt.IncludeExpired)
 		if err != nil {
@@ -136,9 +145,17 @@ func (c *Client) Discover(ctx context.Context, domain string, opt Options) (*Res
 		if c.Log != nil {
 			fmt.Fprintf(c.Log, "qshift: crt.sh returned %d certificates for %q\n", len(rows), q)
 		}
+		if len(rows) >= CapRows {
+			capped = append(capped, q)
+			if c.Log != nil {
+				fmt.Fprintf(c.Log, "qshift: warning: %d is the most crt.sh returns for one query, so the list for %q is probably cut and names can be missing; run discover ct on each subdomain\n", len(rows), q)
+			}
+		}
 		all = append(all, rows...)
 	}
-	return build(d, all, now, opt), nil
+	r := build(d, all, now, opt)
+	r.Capped = capped
+	return r, nil
 }
 
 // fetch runs one crt.sh query. With excludeExpired, crt.sh drops expired

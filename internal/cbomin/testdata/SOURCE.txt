@@ -19,5 +19,15 @@ Real examples (not written by qshift)
    Commit:  e45679a0ca39d8e4b2cbfc96f4fe9071ca444c75 (main, checked 2026-12-27)
    License: Apache-2.0
 
+3. cbomkit-action-pyjwt.cdx.json
+   Raw output of a real scan we ran, unedited (CycloneDX 1.6). Scanner:
+   cbomkit-action v2.4.0, image ghcr.io/cbomkit/cbomkit-action@sha256:e8a8cfbfbfe47c9e277bd7ab689f645314b838325216b1bc110f83f9cadcb38d,
+   run 2026-12-28 offline (--network none, source mounted read-only) with
+   CBOMKIT_LANGUAGES=python. Target: PyJWT (MIT), https://github.com/jpadilla/pyjwt
+   at commit 690858164defad7b191b9ed8d760cbca445c6df8. The file holds paths and
+   line numbers from that repository, no PyJWT code. Finding: RSA, primitive pke,
+   cryptoFunctions [keygen], OID 1.2.840.113549.1.1.1, at jwt/algorithms.py lines
+   648, 654, 669 and 682, where PyJWT builds RS256 keys from a JWK.
+
 Files named synthetic-*.json are hand-made by qshift for edge cases (each carries
 the property qshift:synthetic=true in metadata.properties). They are not tool output.

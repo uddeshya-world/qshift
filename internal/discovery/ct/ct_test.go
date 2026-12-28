@@ -3,6 +3,7 @@ package ct
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -205,5 +206,35 @@ func TestQueryExcludesExpired(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("include=%v: queries = %v, want %v", include, got, want)
 		}
+	}
+}
+
+func TestCappedReplyIsReported(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("[")
+	for i := 0; i < CapRows; i++ {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		fmt.Fprintf(&b, `{"id":%d,"name_value":"h%d.example.com","issuer_name":"CN=X","not_before":"2026-10-01T00:00:00","not_after":"2027-06-01T00:00:00"}`, i+1, i)
+	}
+	b.WriteString("]")
+	s := serve(t, []byte(b.String()))
+	c := client(s.URL)
+	var log strings.Builder
+	c.Log = &log
+	res, err := c.Discover(context.Background(), "example.com", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(res.Capped, []string{"%.example.com", "example.com"}) {
+		t.Errorf("capped = %v", res.Capped)
+	}
+	if !strings.Contains(log.String(), "probably cut") {
+		t.Errorf("no warning on stderr: %s", log.String())
+	}
+	small := serve(t, fixture(t))
+	if res, err := client(small.URL).Discover(context.Background(), "example.com", Options{}); err != nil || res.Capped != nil {
+		t.Errorf("small reply marked capped: %v %v", res.Capped, err)
 	}
 }

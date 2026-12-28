@@ -149,7 +149,7 @@ func qvTier(a *Asset) (int, string) {
 		case cbomin.RoleSignature:
 			return QVSignature, "classical signature in source code: " + a.Algorithm + " (static finding; no runtime evidence)"
 		}
-		return QVSignature, "classical public-key algorithm in source code: " + a.Algorithm + "; the source CBOM gives no primitive, so it is scored as a signature"
+		return QVSignature, "classical public-key algorithm in source code: " + a.Algorithm + "; the source CBOM does not say whether it signs or encrypts, so it is scored as a signature"
 	case files.KindCertificate, files.KindPrivateKey, files.KindPublicKey:
 		if a.QuantumVulnerable {
 			return QVSignature, "classical signature/CA: quantum-vulnerable " + a.Kind + " (" + a.Algorithm + ")"

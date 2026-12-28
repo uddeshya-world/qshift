@@ -17,11 +17,16 @@ import (
 //     family, a name with one, or an elliptic curve. A hash, a block cipher
 //     (AES-128 included, AGENTS.md rule 6) or an unrecognised name is never
 //     flagged, whatever its level.
-//   - Role comes from the primitive: kem, key-agree and pke are key exchange
-//     (the planner's tier for public-key encryption is the same); signature is
-//     signature. With no usable primitive the family decides for the families
-//     that have one role (ECDH, DH, X25519 key exchange; ECDSA, DSA, EdDSA
-//     signature); RSA with no primitive has no role.
+//   - Role comes first from cryptoFunctions, the use the scanner saw: sign or
+//     verify is signature; encrypt, decrypt, encapsulate or decapsulate is key
+//     exchange (the planner's tier for public-key encryption is the same).
+//   - Then from the primitive: kem and key-agree are key exchange, signature is
+//     signature, pke is key exchange except for RSA. CBOMkit writes pke for any
+//     RSA key it sees built (OID rsaEncryption, cryptoFunctions [keygen]), and
+//     that key may sign: PyJWT builds its RS256 keys that way.
+//   - With neither, the family decides for the families that have one role
+//     (ECDH, DH, X25519 key exchange; ECDSA, DSA, EdDSA signature). RSA with no
+//     stated use has no role.
 func Classify(a *Asset) {
 	a.QuantumVulnerable, a.Role = false, ""
 	a.Jose = isJose(*a)
@@ -33,11 +38,28 @@ func Classify(a *Asset) {
 		return
 	}
 	a.QuantumVulnerable = true
-	switch a.Primitive {
-	case "kem", "key-agree", "pke":
-		a.Role = RoleKeyExchange
-	case "signature":
+	sig, kex := false, false
+	for _, f := range a.CryptoFunctions {
+		switch strings.ToLower(f) {
+		case "sign", "verify":
+			sig = true
+		case "encrypt", "decrypt", "encapsulate", "decapsulate":
+			kex = true
+		}
+	}
+	switch {
+	case sig && !kex:
 		a.Role = RoleSignature
+	case kex && !sig:
+		a.Role = RoleKeyExchange
+	case sig && kex:
+		// Both uses seen: the role is not one thing.
+	case a.Primitive == "kem", a.Primitive == "key-agree", a.Primitive == "pke" && fam != "RSA":
+		a.Role = RoleKeyExchange
+	case a.Primitive == "signature":
+		a.Role = RoleSignature
+	case a.Primitive == "pke":
+		// RSA key with no stated use: no role.
 	default:
 		switch fam {
 		case "ECDH", "DH", "X25519":
