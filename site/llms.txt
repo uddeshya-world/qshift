@@ -1,0 +1,81 @@
+# qshift
+
+> qshift is a free, open-source command-line tool (Apache-2.0, one static binary, no account, no API key) that checks TLS endpoints for the Chrome and Edge distrust of P-256 CA keys on 2027-03-15. For each endpoint it reports a verdict, the reason, the fix and the renewal cutoff: the date after which a renewal from the same CA still breaks.
+
+This file is a plain-text version of the qshift landing page, for AI agents and other programs. The landing page holds the same facts.
+
+## The rule
+
+- Chrome and Edge stop trusting a server certificate on 2027-03-15 when any CA certificate on its path to the root has an ECDSA P-256 key. This covers the root, each intermediate and cross-certificates.
+- The key of the site (leaf) certificate is not part of the rule. A site can keep a P-256 leaf key if a P-384 or RSA CA issues it.
+- Windows removes trust in P-256 root certificates on 2027-02-23. Microsoft has not addressed intermediates.
+- Renewal cutoff = 2027-03-15 minus the certificate lifetime. A certificate issued on or after that day is still valid on 2027-03-15, so Chrome rejects it if a P-256 CA issued it. For a 90-day certificate the cutoff is 2026-12-15.
+- Fix: reissue from a chain whose root and intermediates use ECDSA P-384 or RSA-3072+ keys.
+
+## Install
+
+```sh
+brew install --cask uddeshya-world/tap/qshift
+docker run --rm ghcr.io/uddeshya-world/qshift audit-2027 -o - example.com > scorecard.html
+go install github.com/uddeshya-world/qshift/cmd/qshift@latest   # Go 1.26 or later
+gh attestation verify qshift_*_darwin_arm64.tar.gz -R uddeshya-world/qshift   # check provenance
+```
+
+Binaries exist for macOS, Linux and Windows on amd64 and arm64. Each release has cosign-signed checksums, an SBOM per archive and GitHub build provenance.
+
+## Run
+
+```sh
+qshift audit-2027 --domains domains.txt --html scorecard.html --json probe.json --cbom cbom.json
+qshift probe api.example.com:443 --hosts-file targets.txt -o probe.json
+```
+
+A targets file has one `host`, `host:port` or `https://` URL per line. `#` starts a comment.
+
+Exit codes: 0 compliant, 1 at least one target could not be probed, 2 non-compliant. `audit-2027` gates only on the March 2027 check.
+
+Outputs: `--html` self-contained scorecard (no JavaScript), `--json` every handshake, chain, verdict and reason, `--md` Markdown summary safe for a GitHub job summary, `--csv` one row per endpoint, `--cbom` CycloneDX 1.7 cryptography bill of materials. JSON, CSV and CBOM output is sorted, so two runs compare line by line.
+
+## Verdicts
+
+- FAIL: every trusted path has a P-256 CA key and the current certificate is still valid on 2027-03-15, so Chrome rejects the site before the certificate expires.
+- WARN: a P-256 CA is involved but the current certificate expires first. Its renewal must come from a P-384 or RSA-3072+ CA.
+- PASS: no CA on any trusted path uses P-256.
+- UNKNOWN: the chain does not verify against the trust store (private PKI or misconfiguration).
+- ERROR (CSV only): the endpoint could not be probed.
+
+qshift also sends a hybrid post-quantum ClientHello (about 1.5 KB, split across TCP segments) and a classical one, and reports when only the classical one gets through. It lists the hybrid groups each endpoint accepts: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024.
+
+## Other commands
+
+- `qshift scan DIR`: finds certificates, keys and keystores on disk, and reads nginx, Apache, Envoy, Terraform and Kubernetes files. `--sarif` writes SARIF 2.1.0 for GitHub code scanning.
+- `qshift correlate`: matches each live endpoint to the certificate, key or configuration block that serves it.
+- `qshift plan`: orders the migration work in three tracks. Long-term dates come from NIST IR 8547.
+
+## CI
+
+```yaml
+- id: qshift
+  uses: uddeshya-world/qshift@v0.2.0
+  with:
+    domains-file: domains.txt
+    fail-on: fail   # or warn
+```
+
+## Docs
+
+- [README](https://github.com/uddeshya-world/qshift/blob/main/README.md): all commands, flags and outputs
+- [CI guide](https://github.com/uddeshya-world/qshift/blob/main/docs/ci.md): the GitHub Action and its outputs
+- [How to fix a WARN or FAIL](https://github.com/uddeshya-world/qshift/blob/main/docs/fix-warn.md)
+- [Sample scorecard](sample-scorecard.html): real output from a local test lab, no real company or public site
+- [Releases](https://github.com/uddeshya-world/qshift/releases/latest)
+
+## Sources
+
+- [Chrome Root Program announcement](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o): P-256 CA keys, 2027-03-15
+- [Microsoft Trusted Root Program announcements](https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md): Edge 2027-03-15, Windows P-256 roots 2027-02-23
+
+## Contact
+
+- Email: CONTACT_EMAIL
+- Issues: https://github.com/uddeshya-world/qshift/issues

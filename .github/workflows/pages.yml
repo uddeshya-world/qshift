@@ -27,8 +27,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Refuse a page that still has the contact placeholder
         run: |
-          if grep -q CONTACT_EMAIL site/index.html; then
-            echo "::error file=site/index.html::replace CONTACT_EMAIL before publishing"
+          if grep -q CONTACT_EMAIL site/index.html site/llms.txt; then
+            echo "::error::replace CONTACT_EMAIL in site/index.html and site/llms.txt before publishing"
             exit 1
           fi
       - uses: actions/configure-pages@v6

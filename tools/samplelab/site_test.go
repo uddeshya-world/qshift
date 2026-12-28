@@ -85,3 +85,29 @@ func TestIndexHasCSP(t *testing.T) {
 		t.Error("site/index.html must keep its default-src 'none' Content-Security-Policy")
 	}
 }
+
+// llms.txt is the plain-text page for agents: Markdown in the llms.txt
+// format, linked from the landing page, with the same key facts.
+func TestLLMSTxt(t *testing.T) {
+	root := filepath.Join("..", "..", "site")
+	b, err := os.ReadFile(filepath.Join(root, "llms.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(b)
+	if !strings.HasPrefix(body, "# qshift\n\n> ") {
+		t.Error("llms.txt must start with an H1 and a blockquote summary")
+	}
+	for _, fact := range []string{"2027-03-15", "2027-02-23", "2026-12-15", "brew install --cask uddeshya-world/tap/qshift", "Exit codes"} {
+		if !strings.Contains(body, fact) {
+			t.Errorf("llms.txt is missing %q", fact)
+		}
+	}
+	if strings.Contains(body, "<script") {
+		t.Error("llms.txt must stay plain text")
+	}
+	index := siteFiles(t)[filepath.Join(root, "index.html")]
+	if !strings.Contains(index, `rel="alternate" type="text/markdown" href="llms.txt"`) {
+		t.Error("index.html must link llms.txt with rel=alternate")
+	}
+}

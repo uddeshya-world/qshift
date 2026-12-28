@@ -12,7 +12,7 @@ another origin. `tools/samplelab/site_test.go` keeps it that way and runs with
 
 ## Before you publish
 
-1. Replace `CONTACT_EMAIL` in `index.html` (2 places in the contact section). The Pages workflow refuses to deploy while the placeholder is there.
+1. Replace `CONTACT_EMAIL` in `index.html` (2 places in the contact section) and in `llms.txt` (1 place). The Pages workflow refuses to deploy while the placeholder is there.
 2. In the repository settings, set Pages > Source to "GitHub Actions".
 3. Run the `pages` workflow from the Actions tab. It runs only when started by hand.
 
@@ -59,3 +59,7 @@ only (the CSP has no `'unsafe-inline'` for styles).
 - **Checking it**: `qlmanage -t` (QuickLook WebKit) does not depth-sort preserve-3d
   scenes or honour `backface-visibility`, and has no scroll timelines. Use it for
   layout and type only. Check the 3D and the scroll range in Safari 26 or Chrome.
+
+## Plain-text page for agents
+
+`llms.txt` is a Markdown copy of the landing page facts in the [llms.txt](https://llmstxt.org) format, for AI agents and other programs that do not render the page. `index.html` links it in the head (`rel="alternate"`) and in the footer. When a fact, a command or the Action version changes on the landing page, change it in `llms.txt` too.
