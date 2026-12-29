@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>qshift · Find the TLS endpoints Chrome stops trusting on 15 March 2027</title>
+<meta name="description" content="qshift is a free, open-source CLI that checks your TLS endpoints for the Chrome and Edge P-256 CA cutoff on 15 March 2027, gives the last safe renewal date, and tests post-quantum key exchange.">
+<meta name="color-scheme" content="light dark">
+<link rel="preload" href="fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="alternate" type="text/markdown" href="llms.txt" title="qshift in plain text, for AI agents">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="stage">
+<div class="wrap top">
+  <a class="brand" href="./">qshift</a>
+  <nav aria-label="Main">
+    <ul>
+      <li class="wide"><a href="#rule">The rule</a></li>
+      <li class="wide"><a href="#ci">CI</a></li>
+      <li><a href="sample-scorecard.html">Sample</a></li>
+      <li><a href="https://github.com/uddeshya-world/qshift">GitHub</a></li>
+    </ul>
+  </nav>
+</div>
+</header>
+
+<main id="main">
+
+<div class="stage hero-stage">
+<div class="wrap hero">
+  <div class="hero-copy">
+    <h1><span class="lead">Chrome and Edge stop trusting P-256 CA keys on</span> <span class="date">15&nbsp;March 2027</span></h1>
+    <p class="lede">qshift checks your TLS endpoints and tells you which ones will break, the date after which a renewal from the same CA fails, and which chains to reissue.</p>
+    <div class="run">
+<pre class="cmd" aria-label="Install and run"><code><span class="p">$ </span>brew install --cask uddeshya-world/tap/qshift
+<span class="p">$ </span>qshift audit-2027 --domains domains.txt -o scorecard.html</code></pre>
+      <div class="actions">
+        <a class="button primary" href="sample-scorecard.html">See a sample scorecard</a>
+        <a class="button quiet" href="https://github.com/uddeshya-world/qshift">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          Source on GitHub
+        </a>
+      </div>
+    </div>
+    <p class="facts">Free and open source under Apache-2.0. One static binary. No account and no API key.</p>
+  </div>
+
+  <figure class="deck" aria-labelledby="deck-cap">
+    <div class="scene">
+      <div class="stack">
+        <div class="floor"></div>
+        <div class="shadow"></div>
+        <ol class="plates">
+          <li class="plate bad s0">
+            <span class="face"><span class="role">Root</span><span class="name">Lab P-256 Root</span><span class="key">ECDSA P-256 · distrusted</span></span>
+          </li>
+          <li class="plate bad s1">
+            <span class="face"><span class="role">Issuing CA</span><span class="name">Lab P-256 Issuing CA</span><span class="key">ECDSA P-256 · distrusted</span></span>
+          </li>
+          <li class="plate site s2">
+            <span class="face"><span class="role">Site certificate</span><span class="name">checkout.lab.localhost</span><span class="key">ECDSA P-256 · not affected</span></span>
+          </li>
+</ol>
+        <span class="tag verdict v-fail">FAIL</span>
+      </div>
+    </div>
+    <figcaption id="deck-cap">From the sample scorecard. The certificate is valid past the cutoff, so Chrome rejects the site before it expires. The fix: reissue from a chain whose root and intermediates use ECDSA P-384 or RSA-3072+ keys.</figcaption>
+  </figure>
+</div>
+</div>
+
+<section class="seq stage" aria-labelledby="seq-h">
+  <div class="seq-pin">
+    <div class="wrap seq-grid">
+      <div class="seq-copy">
+        <h2 id="seq-h">One chain, before and after 15&nbsp;March 2027</h2>
+        <ol class="caps">
+          <li class="cap c1"><h3>15 March 2027</h3><p>Chrome and Edge stop trusting the two P-256 CAs. The site&rsquo;s own P-256 key is not the problem.</p></li>
+          <li class="cap c2"><h3>qshift reports FAIL</h3><p>It also gives the date after which a renewal from the same CA still breaks.</p></li>
+          <li class="cap c3"><h3>Reissue from a P-384 or RSA-3072+ CA</h3><p>The site key can stay. Run qshift again: PASS.</p></li>
+        </ol>
+      </div>
+      <div class="seq-scene" aria-hidden="true">
+        <div class="seq-stack">
+          <div class="floor"></div>
+          <div class="shadow"></div>
+          <ol class="plates">
+          <li class="plate bad old s0">
+            <span class="face"><span class="role">Root</span><span class="name">Lab P-256 Root</span><span class="key">ECDSA P-256 · distrusted</span></span>
+          </li>
+          <li class="plate bad old s1">
+            <span class="face"><span class="role">Issuing CA</span><span class="name">Lab P-256 Issuing CA</span><span class="key">ECDSA P-256 · distrusted</span></span>
+          </li>
+          <li class="plate new s0">
+            <span class="face"><span class="role">Root · proposed replacement</span><span class="name">P-384 Root</span><span class="key">ECDSA P-384 · not affected</span></span>
+          </li>
+          <li class="plate new s1">
+            <span class="face"><span class="role">Issuing CA · proposed replacement</span><span class="name">P-384 Issuing CA</span><span class="key">ECDSA P-384 · not affected</span></span>
+          </li>
+          <li class="plate site leaf s2">
+            <span class="face"><span class="role">Site certificate</span><span class="name">checkout.lab.localhost</span><span class="key">ECDSA P-256 · not affected</span></span>
+          </li>
+</ol>
+          <div class="vcard"><div class="flip">
+            <span class="vface vfront verdict v-fail">FAIL</span>
+            <span class="vface vback verdict v-pass">PASS</span>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="rule">
+  <div class="wrap split">
+    <div class="prose">
+      <h2>Only the CA keys in the chain count</h2>
+      <p>The Chrome Root Program will stop trusting a server certificate when any CA certificate on its path to the root has an ECDSA P-256 key. That covers the root, each intermediate and cross-certificates. Microsoft Edge applies the same rule on the same date.</p>
+      <p>The key of the site certificate itself is not part of the rule. A site can keep a P-256 leaf key if a P-384 or RSA CA issues it.</p>
+      <p class="muted">Windows goes first for roots. It removes trust in P-256 root certificates on 23 February 2027.</p>
+    </div>
+    <table class="rule-table">
+      <caption class="muted rule-cap">Chrome and Edge from 15 March 2027. Windows trust store from 23 February 2027 for roots only.</caption>
+      <thead>
+        <tr><th scope="col">Certificate in the chain</th><th scope="col">Key</th><th scope="col">Affected</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Root</th><td><code>ECDSA P-256</code></td><td class="yes">Yes</td></tr>
+        <tr><th scope="row">Intermediate or cross-certificate</th><td><code>ECDSA P-256</code></td><td class="yes">Yes</td></tr>
+        <tr><th scope="row">Site (leaf)</th><td><code>ECDSA P-256</code></td><td class="no">No</td></tr>
+        <tr><th scope="row">Any CA</th><td><code>ECDSA P-384</code>, <code>RSA-3072+</code></td><td class="no">No</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="dates-h">
+  <div class="wrap">
+    <h2 id="dates-h">Your renewal date comes before the cutoff</h2>
+    <ol class="dates">
+      <li>
+        <time datetime="2026-12-15">15 Dec 2026</time>
+        <p class="muted">A 90-day certificate from a P-256 CA issued on or after this day is still valid on 15 March 2027.</p>
+      </li>
+      <li>
+        <time datetime="2027-02-23">23 Feb 2027</time>
+        <p class="muted">Windows stops trusting P-256 root certificates.</p>
+      </li>
+      <li class="end">
+        <time datetime="2027-03-15">15 Mar 2027</time>
+        <p class="muted">Chrome and Edge stop trusting chains with a P-256 CA key.</p>
+      </li>
+    </ol>
+    <div class="formula">
+      <p class="eq">Renewal cutoff = 15 March 2027 − certificate lifetime</p>
+      <p class="muted">A certificate issued on or after that day is still valid on 15 March 2027, so Chrome rejects it if a P-256 CA issued it. Automated renewals keep using the same CA. qshift prints this date for every affected endpoint, so you can change the CA before the next renewal runs.</p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="sample-h">
+  <div class="wrap">
+    <h2 id="sample-h">One command, one page to send to the team</h2>
+    <div class="prose gap">
+      <p><code>qshift audit-2027</code> writes a self-contained HTML scorecard. It puts the worst endpoints first and gives each one the reason, the fix and the renewal cutoff. The page has no JavaScript and works offline, so you can attach it to a ticket.</p>
+    </div>
+    <div class="excerpt">
+      <table>
+        <caption class="sr-only">Excerpt of the sample scorecard</caption>
+        <thead>
+          <tr><th scope="col">Endpoint</th><th scope="col">Chrome 15 Mar 2027</th><th scope="col">Hybrid PQ key exchange</th><th scope="col">What qshift says</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="t">checkout.lab.localhost</td><td><span class="verdict v-fail">FAIL</span></td><td>Yes</td><td>Every trusted path has a P-256 CA key, and the certificate is valid after the cutoff.</td></tr>
+          <tr><td class="t">edge.lab.localhost</td><td><span class="verdict v-pass">PASS</span></td><td>PQ ClientHello fails</td><td>A classical ClientHello works but the post-quantum one fails. Look for a middlebox.</td></tr>
+          <tr><td class="t">login.lab.localhost</td><td><span class="verdict v-warn">WARN</span></td><td>Yes</td><td>The certificate expires on 22 Feb 2027, before the cutoff. Its renewal must come from a different CA.</td></tr>
+          <tr><td class="t">intranet.lab.localhost</td><td><span class="verdict v-unk">UNKNOWN</span></td><td>Yes</td><td>The chain does not verify against the trust store.</td></tr>
+          <tr><td class="t">api.lab.localhost</td><td><span class="verdict v-pass">PASS</span></td><td>No</td><td>RSA-3072 CA chain. The server accepts only classical key exchange.</td></tr>
+          <tr><td class="t">www.lab.localhost</td><td><span class="verdict v-pass">PASS</span></td><td>Yes</td><td>P-384 CA chain.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="excerpt-foot">
+      <p class="muted">The sample is real qshift output from a local test lab: six servers on 127.0.0.1 with test certificates. No real company or public site is shown.</p>
+      <a class="button quiet" href="sample-scorecard.html">Open the full sample</a>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="pq-h">
+  <div class="wrap split">
+    <div class="prose">
+      <h2 id="pq-h">It also tests post-quantum key exchange</h2>
+      <p>Chrome sends a hybrid post-quantum ClientHello by default. It is about 1.5 KB, so it is split across TCP segments. Some middleboxes read only the first segment and drop the connection. The site works for old clients and fails for current Chrome.</p>
+      <p>qshift sends both ClientHellos and reports when only the classical one gets through. It also lists which hybrid groups each endpoint accepts.</p>
+      <p class="groups muted"><code>X25519MLKEM768</code> · <code>SecP256r1MLKEM768</code> · <code>SecP384r1MLKEM1024</code></p>
+    </div>
+    <dl class="sizes" aria-label="ClientHello sizes for edge.lab.localhost in the sample">
+      <div class="size-row">
+        <dt>Classical ClientHello <span>316 B</span></dt>
+        <dd><div class="bar classic"></div><span class="muted">Gets through. TLS 1.3 with X25519.</span></dd>
+      </div>
+      <div class="size-row">
+        <dt>Post-quantum ClientHello <span>1,544 B</span></dt>
+        <dd><div class="bar pq"></div><span class="muted">Dropped. The middlebox in the sample lab drops a first record larger than 1,200 bytes.</span></dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section id="ci" aria-labelledby="ci-h">
+  <div class="wrap split">
+    <div class="prose">
+      <h2 id="ci-h">Run it on every push and every week</h2>
+      <p>The GitHub Action probes the domains in your file, writes the scorecard and adds a Markdown summary to the job. The workflow below keeps the scorecard as an artifact. It fails the job on a FAIL. Set <code>fail-on: warn</code> to fail on WARN too.</p>
+      <p><a href="https://github.com/uddeshya-world/qshift/blob/main/docs/ci.md">Read the CI guide</a></p>
+    </div>
+<pre class="cmd" aria-label="GitHub Actions workflow"><code>jobs:
+  audit-2027:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: qshift
+        uses: uddeshya-world/qshift@v0.2.0
+        with:
+          domains-file: domains.txt
+          fail-on: fail
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: qshift-scorecard
+          path: ${{ steps.qshift.outputs.scorecard-path }}</code></pre>
+  </div>
+</section>
+
+<section aria-labelledby="more-h">
+  <div class="wrap">
+    <h2 id="more-h">From the endpoint back to the file that serves it</h2>
+    <div class="tools">
+      <div class="tool">
+        <h3><code>qshift scan</code></h3>
+        <p>Finds certificates, keys and keystores on disk, and reads nginx, Apache, Envoy, Terraform and Kubernetes files. It flags P-256 CA certificates, and TLS settings that turn off TLS 1.3 or leave out hybrid groups, with the file and line. <code>--sarif</code> sends the results to GitHub code scanning.</p>
+      </div>
+      <div class="tool">
+        <h3><code>qshift correlate</code></h3>
+        <p>Matches each live endpoint to the certificate, key or configuration block that serves it, by certificate hash and public key. You get the file to change, not only the host name.</p>
+      </div>
+      <div class="tool">
+        <h3><code>qshift plan</code></h3>
+        <p>Puts the work in three tracks: the 2027 CA cutoffs now, hybrid key exchange next, then classical signatures. The long-term dates come from NIST IR 8547.</p>
+      </div>
+      <div class="tool">
+        <h3><code>--cbom</code></h3>
+        <p>Writes a CycloneDX 1.7 cryptography bill of materials (CBOM) for the endpoints and files. The output is sorted, so two runs compare line by line.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="install-h">
+  <div class="wrap">
+    <div class="prose">
+      <h2 id="install-h">Install it, then check what you installed</h2>
+      <p>Each release has checksums signed with cosign, an SBOM for each archive, and build provenance from GitHub. You can confirm a binary came from this repository before you run it.</p>
+      <p class="muted">Binaries for macOS, Linux and Windows, on amd64 and arm64.</p>
+    </div>
+    <div class="install">
+<pre class="cmd" aria-label="Install options"><code><span class="c"># Homebrew</span>
+brew install --cask uddeshya-world/tap/qshift
+<span class="c"># Container</span>
+docker run --rm ghcr.io/uddeshya-world/qshift audit-2027 -o - example.com &gt; scorecard.html
+<span class="c"># Go 1.26 or later</span>
+go install github.com/uddeshya-world/qshift/cmd/qshift@latest</code></pre>
+<pre class="cmd" aria-label="Verify a download"><code><span class="c"># Check the provenance of a downloaded archive</span>
+gh attestation verify qshift_*_darwin_arm64.tar.gz -R uddeshya-world/qshift</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="contact" aria-labelledby="contact-h">
+  <div class="wrap">
+    <h2 id="contact-h">Moving a large estate off P-256 CAs before March?</h2>
+    <div class="prose">
+      <p>We are looking for a few teams with many endpoints and certificates to move, to shape what qshift does next. If that is you, write to us. Tell us roughly how many endpoints you have and which CAs issue them.</p>
+    </div>
+    <div class="actions">
+      <a class="button primary" href="mailto:uddeshya350q+qshift@gmail.com?subject=qshift">Email uddeshya350q+qshift@gmail.com</a>
+      <a class="button quiet" href="https://github.com/uddeshya-world/qshift/issues">Open an issue</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <p>qshift v0.2.0 · Apache-2.0</p>
+      <ul>
+        <li><a href="https://github.com/uddeshya-world/qshift">GitHub</a></li>
+        <li><a href="https://github.com/uddeshya-world/qshift/releases/latest">Releases</a></li>
+        <li><a href="llms.txt">Plain text for agents</a></li>
+        <li><a href="https://github.com/uddeshya-world/qshift/blob/main/docs/fix-warn.md">How to fix a WARN or FAIL</a></li>
+      </ul>
+    </div>
+    <p class="sources">Sources: <a href="https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o">Chrome Root Program announcement</a> (15 March 2027, CA keys) and <a href="https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md">Microsoft Trusted Root Program announcements</a> (Edge 15 March 2027, Windows roots 23 February 2027). Headings are set in Bricolage Grotesque (SIL Open Font License 1.1).</p>
+  </div>
+</footer>
+</body>
+</html>

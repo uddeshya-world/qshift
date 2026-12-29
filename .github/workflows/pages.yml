@@ -1,0 +1,39 @@
+# Publishes site/ (the static landing page) to GitHub Pages.
+# Manual only: run it from the Actions tab after Pages is enabled with
+# "GitHub Actions" as the source. Nothing deploys on push.
+name: pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Refuse a page that still has the contact placeholder
+        run: |
+          if grep -q CONTACT_EMAIL site/index.html site/llms.txt; then
+            echo "::error::replace CONTACT_EMAIL in site/index.html and site/llms.txt before publishing"
+            exit 1
+          fi
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
