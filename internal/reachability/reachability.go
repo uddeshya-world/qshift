@@ -9,8 +9,8 @@ type Reachability string
 const (
 	// ReachableProduction: a live endpoint was observed using the asset.
 	ReachableProduction Reachability = "REACHABLE_PRODUCTION"
-	// ReachableStatic is reserved for code-level call-graph analysis; no
-	// qshift command produces it yet.
+	// ReachableStatic: found in source code (a CBOM ingested with
+	// `qshift correlate --cbom-in`), with no runtime evidence.
 	ReachableStatic Reachability = "REACHABLE_STATIC"
 	// DormantLibrary is reserved for dependencies that are present but never
 	// called; no qshift command produces it yet.

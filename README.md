@@ -96,12 +96,14 @@ Limits: analysis is static and per setting. `include` is not followed, Terraform
 ## CI: GitHub Action
 ```yaml
 - uses: actions/checkout@v7
-- uses: uddeshya-world/qshift@v0.2.0
+- uses: uddeshya-world/qshift@v0.3.0
   with:
     domains-file: domains.txt
     fail-on: fail          # fail | warn | none
 ```
-The Action runs `audit-2027` in the pinned qshift image, adds the Markdown summary to the job summary, writes the HTML scorecard (`html-out`) and sets the outputs `scorecard-path` and `verdict-counts`. It needs a Linux runner with Docker and `jq`, and it works once the `0.2.0` image is published. [docs/ci.md](docs/ci.md) has a full workflow (push, pull request and weekly schedule) and a `scan` job that uploads SARIF to code scanning.
+The Action runs `audit-2027` in the pinned qshift image, adds the Markdown summary to the job summary, writes the HTML scorecard (`html-out`) and sets the outputs `scorecard-path` and `verdict-counts`. It needs a Linux runner with Docker and `jq`. Each Action release runs the qshift image of the same version. [docs/ci.md](docs/ci.md) has a full workflow (push, pull request and weekly schedule) and a `scan` job that uploads SARIF to code scanning.
+
+To run qshift weekly and alert on drift (`qshift diff OLD NEW`, exit 2 on a regression), see [docs/monitoring.md](docs/monitoring.md).
 
 ## Correlate endpoints with the files that serve them
 ```sh
@@ -120,9 +122,21 @@ qshift correlate --probe probe.json --scan scan.json [--json] [--cbom merged.jso
 
 A hostname match also lists the TLS configuration findings in the same nginx `server` block, Apache `VirtualHost`, Ingress object or Terraform resource (for example `api.example.com:443` to `k8s/ingress.yaml:7`, `ELBSecurityPolicy-2016-08`). Settings from an enclosing level of the same file (nginx `http`, Apache server config) stay medium and are listed, only alongside a hostname match, with the note `outer-level setting; may be overridden in the block`. An Ingress's `secretName` links the host to the certificate in that Secret when both are in the scan and the namespaces agree. Includes are not followed.
 
-Reachability uses the single enum `REACHABLE_PRODUCTION | REACHABLE_STATIC | DORMANT_LIBRARY | UNKNOWN`. A high match makes the scanned asset `REACHABLE_PRODUCTION`; everything else, including hostname-only matches and unmatched assets, is `UNKNOWN`. `REACHABLE_STATIC` and `DORMANT_LIBRARY` are reserved for code-level analysis and are not produced yet.
+Reachability uses the single enum `REACHABLE_PRODUCTION | REACHABLE_STATIC | DORMANT_LIBRARY | UNKNOWN`. A high match makes the scanned asset `REACHABLE_PRODUCTION`; everything else, including hostname-only matches and unmatched assets, is `UNKNOWN`. `REACHABLE_STATIC` is produced only for code findings ingested with `--cbom-in` (see below); `DORMANT_LIBRARY` is not produced yet.
 
 `--json` prints one entry per endpoint (target, Mar-2027 status, hybrid support, correlations with `path`, `line`, `kind`, `rules`, `match`, `confidence`, `reachability`), the unmatched scan assets and a summary. Output is sorted and carries no timestamp beyond the probe report's own. `--cbom` writes one CycloneDX 1.7 BOM merging the probe and scan components, deduplicated by `bom-ref`; scan-derived components get `qshift:reachability` and one `qshift:correlation` property per matching endpoint (`cert-sha256 api.example.com:443`). Configuration findings stay out of the CBOM. Exit codes: `0` done (matching nothing is not an error), `1` an input is missing or not a probe/scan report.
+
+## Code findings from CBOMkit
+qshift does not scan Java, Python or Go source itself. [CBOMkit](https://github.com/cbomkit/cbomkit) and [sonar-cryptography](https://github.com/cbomkit/sonar-cryptography) (PQCA, Apache-2.0) do, and write a CycloneDX CBOM. How to run them is in their documentation; qshift reads the CBOM they produce.
+```sh
+qshift correlate --probe probe.json --scan scan.json --cbom-in code.cbom.json [--cbom-in other.json] --json > correlated.json
+qshift plan --correlate correlated.json
+```
+`--cbom-in` is repeatable and accepts CycloneDX 1.6 and 1.7. For each algorithm asset qshift keeps the name, primitive, algorithm family, parameter set, curve, OID and security levels exactly as the file states them, plus every `evidence.occurrences` location (file, line, offset); a property the file does not have stays empty. Key size is taken from a related-crypto-material asset that points at the algorithm. Certificates, protocols and unknown asset types are skipped, and a repeated `bom-ref` keeps the first component and prints a warning on stderr.
+
+Classification follows the rules qshift uses for its own assets: RSA, ECDSA, ECDH, DH, DSA, EdDSA and X25519 are quantum-vulnerable; ML-KEM, ML-DSA and SLH-DSA are not; hashes and AES (AES-128 included) are never flagged. The report lists these as `codeAssets` with reachability `REACHABLE_STATIC`: found in source, with no evidence that anything runs. qshift has no rule that ties a source finding to a served endpoint, so none is guessed and `REACHABLE_PRODUCTION` is never set for them.
+
+`qshift plan` scores each quantum-vulnerable code finding per source location with the usual formula: key exchange, KEM and public-key encryption go to the near-term track (QV 100), signatures to the long-term track (QV 60). A JWT/JOSE signature (a JWS algorithm id such as `RS256`, or an occurrence whose API signature names JWT/JOSE) gets "agility wrapper only", because JOSE has no standardized ML-DSA algorithm yet. With `--cbom`, the ingested assets are written into qshift's CycloneDX 1.7 CBOM with `evidence.occurrences`; a value outside the 1.7 enums (a free-text 1.6 curve, the 1.6 family `RSA`) is left out of the CBOM and stays in the JSON.
 
 ## Plan the migration
 ```sh
@@ -149,6 +163,38 @@ assets:
 The first matching entry in file order wins. Host patterns match endpoints, and findings tied to an endpoint by a high-confidence match; path patterns use `*`/`?` within a segment and `**` across segments, and may match any trailing part of the path.
 
 Interop rules are YAML files in `knowledge/interop_rules/`, embedded in the binary. Each has a severity, a matcher over signals qshift already produces (scan rule IDs with software, directive and value conditions, probe fields, P-256 flags), a failure mode, mitigations, at least one https source with its checked date, and `verified_by` (`harness`, `vendor` or `field`). The loader rejects unknown fields; a test rejects any rule without sources, without `verified_by`, with a duplicate id, or that cannot fire. The plan lists the rule IDs, titles, mitigations and sources of every rule that matched an asset. Limitation: a groups list that contains `DEFAULT` but is not flagged by the scanner (for example `DEFAULT:secp384r1`) produces no finding, so CVE-2026-2673 is reported only when the scanner already flagged the list.
+
+## Find your hostnames from CT logs
+```sh
+qshift discover ct example.com -o targets.txt
+qshift audit-2027 --domains targets.txt --html scorecard.html
+```
+Certificate Transparency logs are public lists of every certificate issued. `discover ct` asks [crt.sh](https://crt.sh) which hostnames under your domain have a certificate, and writes them one per line. It contacts crt.sh only, prints that host to stderr, and sends the User-Agent `qshift/<version>` and nothing else.
+
+- By default only certificates that are still valid count. Use `--include-expired` to add old ones.
+- Wildcard names (`*.example.com`) are not hosts, so they stay out of the targets file. `--wildcards=base` adds their base name (`example.com`).
+- Names outside the domain and IP addresses are dropped. The list is sorted and has no duplicates.
+- `--json FILE` writes the same data with first and last dates and issuers per name, including wildcards.
+- `--timeout` sets the time for each request (default 30s). A 429 or 5xx reply is tried once more.
+- No names found: nothing is printed to stdout, a note goes to stderr, and the exit code is 0. Errors exit 1.
+
+CT shows names that have certificates. It does not show that a host is up, and it can miss hosts without public certificates.
+For a large domain crt.sh returns a capped list (about 5,000 certificates in tests on 28 Dec 2026), so names can be missing. qshift prints the count crt.sh returned for each query to stderr. A reply of 5,000 or more gets a warning, and `--json` lists that query under `capped`. Then run `discover ct` again on each subdomain.
+
+## Evidence pack for auditors
+
+`qshift evidence` assembles existing outputs into one directory (and optionally a zip) you can hand to an auditor:
+
+```sh
+qshift audit-2027 --domains domains.txt --json probe.json
+qshift scan ./deploy --json > scan.json
+qshift evidence --probe probe.json --scan scan.json --out pack --zip pack.zip --org "Example Bank"
+qshift evidence verify pack        # exit 0 ok, 2 a file changed, 1 error
+```
+
+The pack holds `cbom.json` (CycloneDX 1.7), the scorecard as HTML, Markdown and CSV, `plan.json` and `plan.html` (with `--correlate`, or `--probe` and `--scan`), byte-for-byte copies of the inputs in `inputs/`, a plain-text `README.txt` cover (input hashes, trust store, deadlines with sources, verdict counts, and what the pack does not show) and `MANIFEST.sha256`. `--out` must not exist or must be empty. At least `--probe` or `--scan` is required.
+
+`--framework ID[,ID]` adds `frameworks.md`: each control's quoted text and the pack files that hold evidence for it. A control the pack has no evidence for is marked "not covered by this pack"; the mapping points to evidence and does not state compliance. Unknown IDs list the available ones. The embedded frameworks (RBI, SEBI, IRDAI, IFSCA, CERT-In, DST, CCA, TEC) and their status, draft or in force, are described in [docs/india-regulators.md](docs/india-regulators.md). Only `README.txt` carries the generation time; set `SOURCE_DATE_EPOCH` for a reproducible pack. The manifest detects changes but is not a signature.
 
 ## Limitations
 - Paths are verified against an embedded copy of the **Chrome Root Store** by default (`--trust-store chrome`; refresh with `make update-chrome-roots`). Use `--trust-store system` for the OS store, or `--roots bundle.pem` for private PKI. Chrome's per-anchor term limits are applied only with the Chrome store, as current Chrome (M153+) applies them. SCT signatures are not verified; the timestamp is used only to place the certificate against the limit.

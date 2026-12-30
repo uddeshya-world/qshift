@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/uddeshya-world/qshift/internal/cbomin"
 	"github.com/uddeshya-world/qshift/internal/discovery/files"
 	"github.com/uddeshya-world/qshift/internal/discovery/probe"
 	"github.com/uddeshya-world/qshift/internal/discovery/tlsconf"
@@ -138,6 +139,17 @@ func qvTier(a *Asset) (int, string) {
 		if a.Ep != nil && a.Ep.ChainQV {
 			return QVSignature, "classical signature: the served certificate chain uses quantum-vulnerable keys"
 		}
+	case KindCode:
+		if !a.QuantumVulnerable {
+			return QVNone, ""
+		}
+		switch a.Role {
+		case cbomin.RoleKeyExchange:
+			return QVKeyExchange, "classical key exchange in source code: " + a.Algorithm + " (static finding; no runtime evidence)"
+		case cbomin.RoleSignature:
+			return QVSignature, "classical signature in source code: " + a.Algorithm + " (static finding; no runtime evidence)"
+		}
+		return QVSignature, "classical public-key algorithm in source code: " + a.Algorithm + "; the source CBOM does not say whether it signs or encrypts, so it is scored as a signature"
 	case files.KindCertificate, files.KindPrivateKey, files.KindPublicKey:
 		if a.QuantumVulnerable {
 			return QVSignature, "classical signature/CA: quantum-vulnerable " + a.Kind + " (" + a.Algorithm + ")"

@@ -13,3 +13,15 @@ var InteropRules embed.FS
 
 // InteropRulesDir is the directory inside InteropRules.
 const InteropRulesDir = "interop_rules"
+
+// Frameworks holds knowledge/frameworks/*.yaml: regulatory and standards texts
+// whose controls map to the evidence a qshift evidence pack contains. The
+// schema and loader are in internal/frameworks. The directory also holds a
+// README.md, which the loader ignores, so the embed compiles when no framework
+// file exists yet.
+//
+//go:embed frameworks
+var Frameworks embed.FS
+
+// FrameworksDir is the directory inside Frameworks.
+const FrameworksDir = "frameworks"

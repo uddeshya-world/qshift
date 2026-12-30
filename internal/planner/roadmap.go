@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/uddeshya-world/qshift/internal/cbomin"
 	"github.com/uddeshya-world/qshift/internal/correlate"
 	"github.com/uddeshya-world/qshift/internal/deadlines"
 	"github.com/uddeshya-world/qshift/internal/discovery/files"
@@ -286,10 +287,28 @@ func Action(a *Asset) string {
 		return agilityOnly
 	case files.KindPrivateKey, files.KindPublicKey:
 		return agilityOnly
+	case KindCode:
+		return codeAction(a)
 	case files.KindTLSConfig:
 		return configAction(a)
 	}
 	return agilityOnly
+}
+
+const joseAgilityOnly = "Agility wrapper only: JOSE/COSE has no standardized ML-DSA algorithm yet (early-stage), so keep the signing algorithm configurable and plan an ML-DSA migration when the JWT/JOSE libraries support it."
+
+// codeAction is the action for a source-code finding. Hybrid X25519MLKEM768
+// applies to TLS key exchange only; signatures need ML-DSA (AGENTS.md rule 9).
+func codeAction(a *Asset) string {
+	switch {
+	case a.Jose:
+		return joseAgilityOnly
+	case a.Role == cbomin.RoleKeyExchange:
+		return "Plan a move to ML-KEM (hybrid X25519MLKEM768 where this is TLS key exchange); keep the algorithm replaceable in code."
+	case a.Role == cbomin.RoleSignature:
+		return "Plan a move to ML-DSA (or SLH-DSA) for this signature, and keep the algorithm replaceable in code."
+	}
+	return "Plan a post-quantum replacement by primitive (ML-KEM for key establishment, ML-DSA for signatures); the source CBOM does not say which this is."
 }
 
 const agilityOnly = "Plan an ML-DSA migration; there is no drop-in post-quantum replacement for X.509 web PKI yet, so the action is an agility wrapper only (keep the algorithm replaceable)."

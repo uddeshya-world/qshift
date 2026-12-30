@@ -1,0 +1,174 @@
+{
+  "bomFormat" : "CycloneDX",
+  "specVersion" : "1.6",
+  "serialNumber" : "urn:uuid:eaf60663-4275-4b13-83d8-0be3c6deedb0",
+  "version" : 1,
+  "metadata" : {
+    "timestamp" : "2026-12-28T03:35:26Z",
+    "tools" : {
+      "services" : [
+        {
+          "provider" : {
+            "name" : "PQCA"
+          },
+          "name" : "CBOMkit"
+        }
+      ]
+    }
+  },
+  "components" : [
+    {
+      "type" : "cryptographic-asset",
+      "bom-ref" : "87e829c4-e418-4082-b26e-73d888c7c7a5",
+      "name" : "RSA",
+      "evidence" : {
+        "occurrences" : [
+          {
+            "location" : "work/jwt/algorithms.py",
+            "line" : 648,
+            "offset" : 33,
+            "additionalContext" : "RSAPublicNumbers"
+          },
+          {
+            "location" : "work/jwt/algorithms.py",
+            "line" : 654,
+            "offset" : 30,
+            "additionalContext" : "RSAPrivateNumbers"
+          },
+          {
+            "location" : "work/jwt/algorithms.py",
+            "line" : 669,
+            "offset" : 30,
+            "additionalContext" : "RSAPrivateNumbers"
+          },
+          {
+            "location" : "work/jwt/algorithms.py",
+            "line" : 682,
+            "offset" : 23,
+            "additionalContext" : "RSAPublicNumbers"
+          }
+        ]
+      },
+      "cryptoProperties" : {
+        "assetType" : "algorithm",
+        "algorithmProperties" : {
+          "primitive" : "pke",
+          "cryptoFunctions" : [
+            "keygen"
+          ]
+        },
+        "oid" : "1.2.840.113549.1.1.1"
+      }
+    },
+    {
+      "type" : "cryptographic-asset",
+      "bom-ref" : "acb8c467-bd3e-4166-83d1-b9f493ccb758",
+      "name" : "public-key@acb8c467-bd3e-4166-83d1-b9f493ccb758",
+      "evidence" : {
+        "occurrences" : [
+          {
+            "location" : "work/jwt/algorithms.py",
+            "line" : 648,
+            "offset" : 33,
+            "additionalContext" : "RSAPublicNumbers"
+          }
+        ]
+      },
+      "cryptoProperties" : {
+        "assetType" : "related-crypto-material",
+        "relatedCryptoMaterialProperties" : {
+          "type" : "public-key"
+        }
+      }
+    },
+    {
+      "type" : "cryptographic-asset",
+      "bom-ref" : "b12e7eda-78dd-456a-b856-41bdd59a16be",
+      "name" : "private-key@b12e7eda-78dd-456a-b856-41bdd59a16be",
+      "evidence" : {
+        "occurrences" : [
+          {
+            "location" : "work/jwt/algorithms.py",
+            "line" : 669,
+            "offset" : 30,
+            "additionalContext" : "RSAPrivateNumbers"
+          }
+        ]
+      },
+      "cryptoProperties" : {
+        "assetType" : "related-crypto-material",
+        "relatedCryptoMaterialProperties" : {
+          "type" : "private-key"
+        }
+      }
+    },
+    {
+      "type" : "cryptographic-asset",
+      "bom-ref" : "463317ad-624c-461c-8a0e-421275f39862",
+      "name" : "private-key@463317ad-624c-461c-8a0e-421275f39862",
+      "evidence" : {
+        "occurrences" : [
+          {
+            "location" : "work/jwt/algorithms.py",
+            "line" : 654,
+            "offset" : 30,
+            "additionalContext" : "RSAPrivateNumbers"
+          }
+        ]
+      },
+      "cryptoProperties" : {
+        "assetType" : "related-crypto-material",
+        "relatedCryptoMaterialProperties" : {
+          "type" : "private-key"
+        }
+      }
+    },
+    {
+      "type" : "cryptographic-asset",
+      "bom-ref" : "9a42ce58-cab6-44cc-8e20-82e122845ef8",
+      "name" : "public-key@9a42ce58-cab6-44cc-8e20-82e122845ef8",
+      "evidence" : {
+        "occurrences" : [
+          {
+            "location" : "work/jwt/algorithms.py",
+            "line" : 682,
+            "offset" : 23,
+            "additionalContext" : "RSAPublicNumbers"
+          }
+        ]
+      },
+      "cryptoProperties" : {
+        "assetType" : "related-crypto-material",
+        "relatedCryptoMaterialProperties" : {
+          "type" : "public-key"
+        }
+      }
+    }
+  ],
+  "dependencies" : [
+    {
+      "ref" : "acb8c467-bd3e-4166-83d1-b9f493ccb758",
+      "dependsOn" : [
+        "87e829c4-e418-4082-b26e-73d888c7c7a5"
+      ]
+    },
+    {
+      "ref" : "b12e7eda-78dd-456a-b856-41bdd59a16be",
+      "dependsOn" : [
+        "87e829c4-e418-4082-b26e-73d888c7c7a5"
+      ]
+    },
+    {
+      "ref" : "9a42ce58-cab6-44cc-8e20-82e122845ef8",
+      "dependsOn" : [
+        "87e829c4-e418-4082-b26e-73d888c7c7a5"
+      ]
+    },
+    {
+      "ref" : "463317ad-624c-461c-8a0e-421275f39862",
+      "dependsOn" : [
+        "87e829c4-e418-4082-b26e-73d888c7c7a5"
+      ]
+    }
+  ]
+}

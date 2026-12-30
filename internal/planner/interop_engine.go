@@ -11,6 +11,10 @@ import (
 // Asset kinds beyond the scan finding kinds.
 const KindEndpoint = "endpoint"
 
+// KindCode is a source-code crypto finding ingested from a CBOMkit CBOM
+// (qshift correlate --cbom-in), one asset per source location.
+const KindCode = "code-asset"
+
 // EndpointFacts are the probe-side signals interop rules and the scorer use.
 type EndpointFacts struct {
 	TLSVersion        string

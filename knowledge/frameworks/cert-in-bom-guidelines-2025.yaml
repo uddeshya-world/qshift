@@ -1,0 +1,24 @@
+id: CERTIN-BOM-2025
+issuer: "Indian Computer Emergency Response Team (CERT-In), MeitY"
+title: "Technical Guidelines on SBOM, QBOM & CBOM, AIBOM and HBOM"
+ref: "Version 2.0 dated 09.07.2025 (CERT-In portal refcode CISG-2024-02, portal date October 03, 2024)"
+issued: 2025-07-09
+status: guidance
+url: https://www.cert-in.org.in/PDF/TechnicalGuidelines-on-SBOM,QBOM&CBOM,AIBOM_and_HBOM_ver2.0.pdf
+checked: 2026-12-27
+controls:
+  - id: "8.4.1.3"
+    quote: "Organizations must maintain an accurate and up-to-date CBOM/QBOM for all cryptographic or quantum systems that are used, developed, or procured."
+    maps_to: [inventory]
+  - id: "8.4.1.5"
+    quote: "BOMs shall be generated using recognized industry-standard formats, such as Software Package Data eXchange (SPDX) or CycloneDX"
+    maps_to: [inventory]
+  - id: "8.4.2.2"
+    quote: "Enforce strict TLS configurations by specifying approved cipher suites, certificate chains, and session parameters, and prohibit the use of weak or deprecated algorithms."
+    maps_to: [tls-config]
+  - id: "8.4.2.2"
+    quote: "Certificate lifecycle management should include automated issuance, rotation, and revocation tracking."
+    maps_to: [certificate-lifecycle]
+  - id: "8.5.1"
+    quote: "Organizations must consider transitioning to quantum-resistant cryptographic schemes based on lattice-based, code-based, and multivariate polynomial cryptographic primitives."
+    maps_to: [pqc]

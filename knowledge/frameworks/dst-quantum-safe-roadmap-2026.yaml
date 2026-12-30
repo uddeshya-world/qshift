@@ -1,0 +1,24 @@
+id: DST-QSE-2026
+issuer: "Department of Science & Technology, Government of India (National Quantum Mission)"
+title: "Report on Quantum-Safe Ecosystem in India: Roadmap to Quantum Resiliency"
+ref: "National Quantum Mission Task Force report, May 2026 (no document number)"
+issued: 2026-05
+status: guidance
+url: https://www.dst.gov.in/static/uploads/2026/07/dba5f97fa8f4c8db5ef668306548a470.pdf
+checked: 2026-12-27
+controls:
+  - id: "section 7.0 (Summary of Sub-Group II), Milestone 1"
+    quote: "Inventory cryptographic assets and assess quantum risk."
+    maps_to: [inventory]
+  - id: "section 7.0 (Summary of Sub-Group II), Milestone 1"
+    quote: "Conduct quantum risk analysis, adopt crypto-agility as a guiding principle, and mandate CBOM submissions from vendors starting FY 2027–28."
+    maps_to: [crypto-agility, inventory]
+  - id: "section 7.0 (Summary of Sub-Group II), Milestone 2"
+    quote: "Upgrade PKI, HSMs, KMS, and libraries to PQC-ready versions."
+    maps_to: [key-management, certificate-lifecycle, pqc]
+  - id: "Annexure B (Sub-Group I), note 4 on assurance levels"
+    quote: "Migration timeline to use of PQC based PKI certificates may be decided by Sectoral regulators as per their PQC migration guidelines."
+    maps_to: [certificate-lifecycle, pqc]
+  - id: "Annexure C, Milestone 1"
+    quote: "Perform crypto-agility assessment and ensure adoption of crypto-agility as a guiding principle."
+    maps_to: [crypto-agility]

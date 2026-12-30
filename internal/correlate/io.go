@@ -159,6 +159,26 @@ func (r Report) WriteText(w io.Writer) error {
 			p("  %s:%d  %s\n", safe(a.Path), a.Line, what)
 		}
 	}
+	if len(r.CodeAssets) > 0 {
+		p("\ncode assets from --cbom-in (reachability REACHABLE_STATIC): %d, %d quantum-vulnerable\n", s.CodeAssets, s.CodeAssetsQuantumVulnerable)
+		for _, a := range r.CodeAssets {
+			what := safe(a.Name)
+			if a.Role != "" {
+				what += "  " + a.Role
+			}
+			if a.QuantumVulnerable {
+				what += "  quantum-vulnerable"
+			}
+			where := "(no location)"
+			if len(a.Occurrences) > 0 {
+				where = safe(a.Occurrences[0].Path) + ":" + strconv.Itoa(a.Occurrences[0].Line)
+				if n := len(a.Occurrences) - 1; n > 0 {
+					where += " +" + strconv.Itoa(n) + " more"
+				}
+			}
+			p("  %s  %s\n", where, what)
+		}
+	}
 	p("\nendpoints: %d high, %d medium only, %d no match, %d probe errors\n",
 		s.EndpointsHigh, s.EndpointsMediumOnly, s.EndpointsNoMatch, s.ProbeErrors)
 	p("scan findings: %d high, %d medium only, %d unmatched\n", s.FindingsHigh, s.FindingsMediumOnly, s.FindingsUnmatched)
@@ -191,6 +211,11 @@ func ParseReport(data []byte) (Report, error) {
 		}
 	}
 	for _, a := range rep.Unmatched {
+		if !a.Reachability.Valid() {
+			return rep, fmt.Errorf("correlation report: invalid reachability %q", a.Reachability)
+		}
+	}
+	for _, a := range rep.CodeAssets {
 		if !a.Reachability.Valid() {
 			return rep, fmt.Errorf("correlation report: invalid reachability %q", a.Reachability)
 		}

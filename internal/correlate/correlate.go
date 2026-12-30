@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/uddeshya-world/qshift/internal/cbom"
+	"github.com/uddeshya-world/qshift/internal/cbomin"
 	"github.com/uddeshya-world/qshift/internal/discovery/files"
 	"github.com/uddeshya-world/qshift/internal/discovery/probe"
 	"github.com/uddeshya-world/qshift/internal/discovery/tlsconf"
@@ -138,6 +139,9 @@ type Summary struct {
 	FindingsMediumOnly     int            `json:"findingsMediumMatchOnly"`
 	FindingsUnmatched      int            `json:"findingsUnmatched"`
 	FindingsByReachability map[string]int `json:"findingsByReachability"`
+	// Code assets ingested with --cbom-in (CBOMkit / sonar-cryptography).
+	CodeAssets                  int `json:"codeAssets,omitempty"`
+	CodeAssetsQuantumVulnerable int `json:"codeAssetsQuantumVulnerable,omitempty"`
 }
 
 // Report is the correlation result. It carries only timestamps and paths
@@ -149,9 +153,51 @@ type Report struct {
 	ScanPaths        []string   `json:"scanPaths"`
 	Endpoints        []Endpoint `json:"endpoints"`
 	Unmatched        []Asset    `json:"unmatchedScanAssets"`
-	Summary          Summary    `json:"summary"`
+	// CodeAssets are source-code findings from CBOMkit CBOMs (--cbom-in). They
+	// are REACHABLE_STATIC: found in source, no runtime evidence. No rule ties
+	// them to an endpoint.
+	CodeAssets []cbomin.Asset `json:"codeAssets,omitempty"`
+	Summary    Summary        `json:"summary"`
 
 	ann map[string]cbom.Annotation
+}
+
+// WithCode returns rep with the assets of CBOMkit CBOMs added. Every asset is
+// REACHABLE_STATIC: it was found in source code and nothing observed it at
+// runtime, so REACHABLE_PRODUCTION is never claimed. Matching an asset to a
+// served endpoint would need an exact rule (none exists), so none is guessed.
+func WithCode(rep Report, assets []cbomin.Asset) Report {
+	if len(assets) == 0 {
+		return rep
+	}
+	rep.CodeAssets = append([]cbomin.Asset(nil), assets...)
+	rep.Summary.CodeAssets, rep.Summary.CodeAssetsQuantumVulnerable = len(assets), 0
+	for i := range rep.CodeAssets {
+		rep.CodeAssets[i].Reachability = reachability.ReachableStatic
+		if rep.CodeAssets[i].QuantumVulnerable {
+			rep.Summary.CodeAssetsQuantumVulnerable++
+		}
+	}
+	sort.SliceStable(rep.CodeAssets, func(i, j int) bool { return rep.CodeAssets[i].Ref < rep.CodeAssets[j].Ref })
+	return rep
+}
+
+// LoadCode reads CBOMkit / sonar-cryptography CBOMs (CycloneDX 1.6 or 1.7) and
+// returns their algorithm assets, deduplicated, plus the parser's warnings
+// prefixed with the file name.
+func LoadCode(paths []string) (assets []cbomin.Asset, warnings []string, err error) {
+	var docs []*cbomin.Doc
+	for _, p := range paths {
+		d, err := cbomin.Load(p)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, w := range d.Warnings {
+			warnings = append(warnings, p+": "+w)
+		}
+		docs = append(docs, d)
+	}
+	return cbomin.Merge(docs...), warnings, nil
 }
 
 // Annotations returns the per-bom-ref reachability and correlation strings

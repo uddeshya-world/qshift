@@ -79,14 +79,14 @@ type CryptoProperties struct {
 }
 
 type AlgorithmProperties struct {
-	Primitive                string   `json:"primitive"`
+	Primitive                string   `json:"primitive,omitempty"`
 	AlgorithmFamily          string   `json:"algorithmFamily,omitempty"`
 	ParameterSetIdentifier   string   `json:"parameterSetIdentifier,omitempty"`
 	EllipticCurve            string   `json:"ellipticCurve,omitempty"`
 	Mode                     string   `json:"mode,omitempty"`
 	CryptoFunctions          []string `json:"cryptoFunctions,omitempty"`
 	ClassicalSecurityLevel   *int     `json:"classicalSecurityLevel,omitempty"`
-	NISTQuantumSecurityLevel int      `json:"nistQuantumSecurityLevel"`
+	NISTQuantumSecurityLevel *int     `json:"nistQuantumSecurityLevel,omitempty"`
 }
 
 type CertificateProperties struct {
@@ -172,7 +172,7 @@ func (b *builder) algorithm(a Algorithm) string {
 				Mode:                     a.Mode,
 				CryptoFunctions:          a.CryptoFunctions,
 				ClassicalSecurityLevel:   a.Classical,
-				NISTQuantumSecurityLevel: a.QSL,
+				NISTQuantumSecurityLevel: bits(a.QSL),
 			},
 		},
 	})
