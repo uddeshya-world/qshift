@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.3.0 (unreleased)
+## v0.3.0 (2026-12-30)
 
 ### Added
 - `qshift discover ct DOMAIN` lists hostnames under a domain from Certificate Transparency (crt.sh) and writes a targets file for `audit-2027 --domains`. It contacts crt.sh only. `--json` adds first and last dates and issuers per name. crt.sh cuts large replies (5,000 certificates in tests), so qshift warns when a reply is that large and lists the query under `capped` in `--json`.
