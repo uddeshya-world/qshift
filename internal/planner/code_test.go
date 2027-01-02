@@ -105,7 +105,7 @@ func TestCorrelateAndPlanCodeAssets(t *testing.T) {
 		if a.Components.QV != QVSignature {
 			t.Errorf("%s QV %d", a.Name, a.Components.QV)
 		}
-		if a.Name == "src/Auth.java:40" && !strings.HasPrefix(a.Action, "Agility wrapper only") {
+		if a.Name == "src/Auth.java:40" && (!strings.Contains(a.Action, "RFC 9964") || strings.Contains(a.Action, "gility wrapper only")) {
 			t.Errorf("JWT signature action: %s", a.Action)
 		}
 		if a.Name != "src/Auth.java:40" && strings.Contains(a.Action, "JOSE") {

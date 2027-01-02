@@ -67,6 +67,7 @@ type probeFlags struct {
 	rootsFile   string
 	trustStore  string
 	quiet       bool
+	publicOnly  bool
 }
 
 func (f *probeFlags) register(cmd *cobra.Command, hostsFlag, hostsHelp string) {
@@ -76,6 +77,7 @@ func (f *probeFlags) register(cmd *cobra.Command, hostsFlag, hostsHelp string) {
 	cmd.Flags().StringVar(&f.trustStore, "trust-store", "chrome", "anchors for chain verification: chrome (embedded Chrome Root Store) or system (OS store)")
 	cmd.Flags().StringVar(&f.rootsFile, "roots", "", "PEM bundle to use instead of --trust-store (e.g. private PKI)")
 	cmd.Flags().BoolVarP(&f.quiet, "quiet", "q", false, "no progress logging on stderr")
+	cmd.Flags().BoolVar(&f.publicOnly, "public-only", false, "refuse to connect to private, loopback and other non-public addresses, checked after the DNS lookup")
 }
 
 func (f *probeFlags) run(cmd *cobra.Command, args []string) (probe.Report, error) {
@@ -111,7 +113,7 @@ func (f *probeFlags) run(cmd *cobra.Command, args []string) (probe.Report, error
 		return probe.Report{}, errors.New("no targets: pass host[:port] arguments or a targets file")
 	}
 
-	opts := probe.Options{Timeout: f.timeout}
+	opts := probe.Options{Timeout: f.timeout, PublicOnly: f.publicOnly}
 	var trust string
 	switch f.trustStore {
 	case "chrome":

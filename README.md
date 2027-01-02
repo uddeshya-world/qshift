@@ -34,6 +34,8 @@ Target files take one `host`, `host:port` or `https://` URL per line. `#` starts
 
 `probe` gates on both checks by default. `--check-mar2027=false` and `--check-pqc-hybrid=false` turn a check off, and `--strict` makes WARN fail too. `audit-2027` gates only on the March 2027 check.
 
+`--public-only` (both commands) refuses private, loopback, link-local and other non-public addresses. The check runs after the DNS lookup, on the address about to be connected to, so a name cannot pass it and then resolve elsewhere. Use it when the target names come from someone else, for example in a hosted service. A refused target is reported as not probed (exit 1).
+
 ### Outputs
 | Flag | Output |
 |---|---|
@@ -136,7 +138,7 @@ qshift plan --correlate correlated.json
 
 Classification follows the rules qshift uses for its own assets: RSA, ECDSA, ECDH, DH, DSA, EdDSA and X25519 are quantum-vulnerable; ML-KEM, ML-DSA and SLH-DSA are not; hashes and AES (AES-128 included) are never flagged. The report lists these as `codeAssets` with reachability `REACHABLE_STATIC`: found in source, with no evidence that anything runs. qshift has no rule that ties a source finding to a served endpoint, so none is guessed and `REACHABLE_PRODUCTION` is never set for them.
 
-`qshift plan` scores each quantum-vulnerable code finding per source location with the usual formula: key exchange, KEM and public-key encryption go to the near-term track (QV 100), signatures to the long-term track (QV 60). A JWT/JOSE signature (a JWS algorithm id such as `RS256`, or an occurrence whose API signature names JWT/JOSE) gets "agility wrapper only", because JOSE has no standardized ML-DSA algorithm yet. With `--cbom`, the ingested assets are written into qshift's CycloneDX 1.7 CBOM with `evidence.occurrences`; a value outside the 1.7 enums (a free-text 1.6 curve, the 1.6 family `RSA`) is left out of the CBOM and stays in the JSON.
+`qshift plan` scores each quantum-vulnerable code finding per source location with the usual formula: key exchange, KEM and public-key encryption go to the near-term track (QV 100), signatures to the long-term track (QV 60). A JWT/JOSE signature (a JWS algorithm id such as `RS256`, or an occurrence whose API signature names JWT/JOSE) gets ML-DSA as its target ([RFC 9964](https://datatracker.ietf.org/doc/rfc9964/), May 2026), with a reminder to check library support on every issuer and verifier. With `--cbom`, the ingested assets are written into qshift's CycloneDX 1.7 CBOM with `evidence.occurrences`; a value outside the 1.7 enums (a free-text 1.6 curve, the 1.6 family `RSA`) is left out of the CBOM and stays in the JSON.
 
 ## Plan the migration
 ```sh
