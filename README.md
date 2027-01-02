@@ -98,7 +98,7 @@ Limits: analysis is static and per setting. `include` is not followed, Terraform
 ## CI: GitHub Action
 ```yaml
 - uses: actions/checkout@v7
-- uses: uddeshya-world/qshift@v0.3.0
+- uses: uddeshya-world/qshift@v0.4.0
   with:
     domains-file: domains.txt
     fail-on: fail          # fail | warn | none

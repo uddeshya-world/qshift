@@ -23,7 +23,7 @@ Requirements:
 - `jq` on the runner. GitHub-hosted runners have it.
 
 Each action release pins the qshift image of the same version:
-`uddeshya-world/qshift@v0.3.0` runs `ghcr.io/uddeshya-world/qshift:0.3.0`.
+`uddeshya-world/qshift@v0.4.0` runs `ghcr.io/uddeshya-world/qshift:0.4.0`.
 Use v0.2.0 or later. Version 0.1.0 has no `--md` flag.
 
 ### Inputs
@@ -72,7 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: qshift
-        uses: uddeshya-world/qshift@v0.3.0
+        uses: uddeshya-world/qshift@v0.4.0
         with:
           domains-file: domains.txt
           fail-on: fail
@@ -94,7 +94,7 @@ jobs:
           # scan exits 2 when it finds a P-256 CA certificate.
           # Accept 2 so the SARIF file still uploads.
           docker run --rm -v "$PWD:/work" -w /work --user "$(id -u):$(id -g)" \
-            ghcr.io/uddeshya-world/qshift:0.3.0 scan . --sarif qshift.sarif || test $? -eq 2
+            ghcr.io/uddeshya-world/qshift:0.4.0 scan . --sarif qshift.sarif || test $? -eq 2
       - uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: qshift.sarif

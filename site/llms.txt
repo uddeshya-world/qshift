@@ -56,7 +56,7 @@ qshift also sends a hybrid post-quantum ClientHello (about 1.5 KB, split across 
 
 ```yaml
 - id: qshift
-  uses: uddeshya-world/qshift@v0.3.0
+  uses: uddeshya-world/qshift@v0.4.0
   with:
     domains-file: domains.txt
     fail-on: fail   # or warn
