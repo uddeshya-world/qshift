@@ -268,3 +268,17 @@ func TestNoTargets(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestPublicOnlyFlag(t *testing.T) {
+	good, _, roots := fixture(t)
+	dir := t.TempDir()
+	for _, args := range [][]string{
+		{"probe", "--public-only", "--roots", roots, good},
+		{"audit-2027", "--public-only", "--roots", roots, "-o", filepath.Join(dir, "s.html"), "--json", "-", good},
+	} {
+		out, code := run(t, args...)
+		if code != 1 || !strings.Contains(out, "address is not public") {
+			t.Errorf("%v: exit %d\n%s", args, code, out)
+		}
+	}
+}

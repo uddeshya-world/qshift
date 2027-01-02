@@ -295,14 +295,17 @@ func Action(a *Asset) string {
 	return agilityOnly
 }
 
-const joseAgilityOnly = "Agility wrapper only: JOSE/COSE has no standardized ML-DSA algorithm yet (early-stage), so keep the signing algorithm configurable and plan an ML-DSA migration when the JWT/JOSE libraries support it."
+// joseAction cites RFC 9964 (Proposed Standard, May 2026), which registers
+// ML-DSA-44, ML-DSA-65 and ML-DSA-87 for JOSE and COSE:
+// https://datatracker.ietf.org/doc/rfc9964/ (checked 2027-01-02).
+const joseAction = "Plan a move to ML-DSA: RFC 9964 standardizes ML-DSA-44, ML-DSA-65 and ML-DSA-87 for JOSE and COSE. First make the signing algorithm configurable, and check that the JWT/JOSE library of every issuer and verifier supports it."
 
 // codeAction is the action for a source-code finding. Hybrid X25519MLKEM768
 // applies to TLS key exchange only; signatures need ML-DSA (AGENTS.md rule 9).
 func codeAction(a *Asset) string {
 	switch {
 	case a.Jose:
-		return joseAgilityOnly
+		return joseAction
 	case a.Role == cbomin.RoleKeyExchange:
 		return "Plan a move to ML-KEM (hybrid X25519MLKEM768 where this is TLS key exchange); keep the algorithm replaceable in code."
 	case a.Role == cbomin.RoleSignature:

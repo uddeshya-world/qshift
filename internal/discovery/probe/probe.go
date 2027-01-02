@@ -45,6 +45,9 @@ type Options struct {
 	Now func() time.Time
 	// Dial defaults to a net.Dialer with Timeout.
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
+	// PublicOnly refuses to connect to any address that is not public unicast.
+	// It applies to the default dialer and cannot be combined with Dial.
+	PublicOnly bool
 }
 
 func (o Options) withDefaults() Options {
@@ -57,9 +60,15 @@ func (o Options) withDefaults() Options {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	if o.Dial == nil {
+	switch {
+	case o.Dial == nil:
 		d := &net.Dialer{Timeout: o.Timeout}
+		if o.PublicOnly {
+			d.ControlContext = publicOnlyControl
+		}
 		o.Dial = d.DialContext
+	case o.PublicOnly:
+		o.Dial = refuseCustomDial
 	}
 	return o
 }
@@ -123,6 +132,10 @@ type handshake struct {
 	err        error
 }
 
+// refused reports that PublicOnly stopped the connection. The name's addresses
+// can change between handshakes, so one refusal voids the whole probe.
+func (h handshake) refused() bool { return errors.Is(h.err, ErrNotPublic) }
+
 // Probe runs every check against one target. Network failures are recorded
 // in Result.Error rather than returned.
 func Probe(ctx context.Context, t Target, opts Options) Result {
@@ -131,9 +144,15 @@ func Probe(ctx context.Context, t Target, opts Options) Result {
 
 	classical := o.handshake(ctx, t, classicalGroups, tls.VersionTLS10)
 	modern := o.handshake(ctx, t, nil, tls.VersionTLS10) // Go default: hybrid PQC shares
-	if classical.err == nil && modern.err != nil {
+	if classical.err == nil && modern.err != nil && !modern.refused() {
 		// Retry once so a transient failure is not reported as PQC breakage.
 		modern = o.handshake(ctx, t, nil, tls.VersionTLS10)
+	}
+	for _, h := range []handshake{classical, modern} {
+		if h.refused() {
+			r.Error = h.err.Error()
+			return r
+		}
 	}
 	base := modern
 	if base.err != nil {
@@ -166,6 +185,9 @@ func Probe(ctx context.Context, t Target, opts Options) Result {
 	}
 	for _, g := range HybridGroups {
 		h := o.handshake(ctx, t, []tls.CurveID{g}, tls.VersionTLS13)
+		if h.refused() {
+			return Result{Target: r.Target, Host: r.Host, Port: r.Port, Error: h.err.Error()}
+		}
 		gr := GroupResult{Group: g.String(), ID: uint16(g), Supported: h.err == nil && h.state.CurveID == g}
 		if h.err != nil {
 			gr.Error = h.err.Error()

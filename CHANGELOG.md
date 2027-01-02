@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `--public-only` for `probe` and `audit-2027` refuses to connect to private, loopback, link-local and other non-public addresses. It checks the address after the DNS lookup and before connecting, for every handshake.
+
+### Fixed
+- `qshift plan` said JOSE has no standardized ML-DSA algorithm. RFC 9964 (May 2026) registers ML-DSA-44, ML-DSA-65 and ML-DSA-87, and JWT findings now name it.
+
 ## v0.3.0 (2026-12-30)
 
 ### Added
