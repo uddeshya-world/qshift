@@ -83,7 +83,7 @@ jobs:
   drift:
     runs-on: ubuntu-latest
     env:
-      QSHIFT_IMAGE: ghcr.io/uddeshya-world/qshift:0.3.0
+      QSHIFT_IMAGE: ghcr.io/uddeshya-world/qshift:0.4.0
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7

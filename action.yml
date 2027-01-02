@@ -35,5 +35,5 @@ runs:
         INPUT_DOMAINS_FILE: ${{ inputs.domains-file }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_HTML_OUT: ${{ inputs.html-out }}
-        QSHIFT_IMAGE: ghcr.io/uddeshya-world/qshift:0.3.0
+        QSHIFT_IMAGE: ghcr.io/uddeshya-world/qshift:0.4.0
       run: bash "$GITHUB_ACTION_PATH/action/entrypoint.sh"
